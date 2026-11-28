@@ -82,3 +82,9 @@ export function avisoEstiloNuevo(
   if (!esEstiloNuevo(texto, opciones)) return null;
   return `Se creará un borrador nuevo en el catálogo para el estilo "${texto}".`;
 }
+
+/** Opciones del selector de estilo incluyendo el valor actual si no coincide exactamente con ninguna. */
+export function opcionesEstiloConActual(opciones: string[], actual: string): string[] {
+  if (!actual || opciones.includes(actual)) return opciones;
+  return [actual, ...opciones];
+}

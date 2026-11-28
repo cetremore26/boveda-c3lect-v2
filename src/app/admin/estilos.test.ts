@@ -5,6 +5,7 @@ import {
   esEstiloNuevo,
   estilosDelCatalogo,
   filasDeModelo,
+  opcionesEstiloConActual,
   modeloDesglosado,
   opcionesEstiloCompra,
 } from './estilos';
@@ -100,5 +101,15 @@ describe('avisoEstiloNuevo', () => {
     expect(avisoEstiloNuevo('Curren', '8365', 'Rojo ', inv, productos)).toBe(
       'Se creará un borrador nuevo en el catálogo para el estilo "Rojo".',
     );
+  });
+});
+
+describe('opcionesEstiloConActual', () => {
+  it('coincidencia exacta o vacío: sin cambios', () => {
+    expect(opcionesEstiloConActual(['Silver'], 'Silver')).toEqual(['Silver']);
+    expect(opcionesEstiloConActual(['Silver'], '')).toEqual(['Silver']);
+  });
+  it('variante de mayúsculas: agrega el valor actual primero', () => {
+    expect(opcionesEstiloConActual(['Silver'], 'silver')).toEqual(['silver', 'Silver']);
   });
 });

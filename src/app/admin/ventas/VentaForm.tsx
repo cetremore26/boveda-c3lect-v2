@@ -55,7 +55,7 @@ export function VentaForm({ title, f, setF, onSubmit, onCancel, error, saving, s
   // - Si hay precios pero no inventario → muestra todos los productos (editar venta)
   const modeloOpciones: { value: string; label: string }[] =
     disponibles.length > 0
-      ? opcionesModeloVenta(disponibles, f.marca)
+      ? opcionesModeloVenta(inventario ?? [], f.marca)
       : (precios ?? [])
           .filter(p => !f.marca || p.marca === f.marca)
           .map(p => ({ value: p.modelo, label: p.modelo }));
@@ -74,7 +74,7 @@ export function VentaForm({ title, f, setF, onSubmit, onCancel, error, saving, s
 
   // Modelo con stock repartido por estilo: el estilo es obligatorio y muestra su stock.
   const estilosConStock = edicion ? [] : opcionesEstiloVenta(f.modelo, inventario ?? []);
-  const desglosado = estilosConStock.length > 0;
+  const desglosado = !edicion && modeloDesglosado(f.modelo, inventario ?? []);
   let estilosDisponibles = estilosDelCatalogo(f.marca, f.modelo, productos ?? []);
   if (f.estilo && !estilosDisponibles.includes(f.estilo)) estilosDisponibles = [f.estilo, ...estilosDisponibles];
 

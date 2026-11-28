@@ -10,7 +10,7 @@ import { formatPrecio as COP, formatFecha as fmtFecha, hoyLocal } from '../../li
 import { useApiQuery } from '../../hooks/useApiQuery';
 import { useMarcaModeloToggle, NUEVA_MARCA, NUEVO_MODELO } from '../../hooks/useMarcaModeloToggle';
 import { useRefetchOnFocus } from '../../hooks/useRefetchOnFocus';
-import { avisoEstiloNuevo, opcionesEstiloCompra } from '../estilos';
+import { avisoEstiloNuevo, filasDeModelo, opcionesEstiloCompra, opcionesEstiloConActual } from '../estilos';
 
 const CATEGORIAS = ['Reloj', 'Perfume', 'Accesorio'];
 
@@ -43,7 +43,9 @@ function CompraForm({ title, f, setF, costoPreview, onSubmit, onCancel, error, s
   const [modoEstiloNuevo, setModoEstiloNuevo] = useState(
     () => !!f.estilo && !estilosOpciones.some(o => o.toLowerCase() === f.estilo.trim().toLowerCase()),
   );
-  const soloSinEstilo = estilosOpciones.length === 0 && permiteSinEstilo;
+  const soloSinEstilo =
+    estilosOpciones.length === 0 && permiteSinEstilo && filasDeModelo(f.modelo, inventario).length > 0;
+  const estilosMostrados = opcionesEstiloConActual(estilosOpciones, f.estilo);
 
   function handleEstiloChange(value: string) {
     if (value === NUEVO_ESTILO) {
@@ -131,14 +133,14 @@ function CompraForm({ title, f, setF, costoPreview, onSubmit, onCancel, error, s
                   Elegir existente
                 </button>
               </div>
-              {soloSinEstilo && f.modelo && (
+              {soloSinEstilo && (
                 <p className="text-[11px] text-white/40 mt-1">Solo si es un estilo distinto al que ya tienes en inventario.</p>
               )}
             </div>
           ) : (
             <select required={!permiteSinEstilo} value={f.estilo} onChange={e => handleEstiloChange(e.target.value)} className={sel}>
               {permiteSinEstilo ? <option value="">Sin estilo</option> : <option value="">Seleccionar estilo…</option>}
-              {estilosOpciones.map(o => <option key={o} value={o}>{o}</option>)}
+              {estilosMostrados.map(o => <option key={o} value={o}>{o}</option>)}
               <option value={NUEVO_ESTILO}>+ Nuevo estilo</option>
             </select>
           )}
@@ -381,6 +383,7 @@ export default function AdminCompras() {
 
       {editId && (
         <CompraForm
+          key={editId}
           title="Editar compra"
           f={editForm} setF={setEditForm} costoPreview={editCostoTotalPreview}
           onSubmit={handleEditSave} onCancel={() => { setEditId(null); setEditError(''); }}

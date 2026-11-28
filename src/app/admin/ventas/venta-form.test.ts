@@ -95,6 +95,10 @@ describe('opcionesModeloVenta', () => {
       { value: '9999', label: '9999 — 1 ud' },
     ]);
   });
+  it('excluye la fila sin estilo de un modelo desglosado del total', () => {
+    const inv = [fila('8365', '', 5), fila('8365', 'A', 2)];
+    expect(opcionesModeloVenta(inv, 'Curren')).toEqual([{ value: '8365', label: '8365 — 2 uds' }]);
+  });
   it('deduplica sin distinguir mayúsculas', () => {
     const inv = [fila('abc', 'A', 1), fila('ABC', 'B', 1)];
     expect(opcionesModeloVenta(inv, '')).toHaveLength(1);
@@ -108,6 +112,10 @@ describe('opcionesEstiloVenta', () => {
       { value: 'Black Silver', label: 'Black Silver — 1 ud' },
       { value: 'Gold', label: 'Gold — 2 uds' },
     ]);
+  });
+  it('excluye la fila sin estilo aunque tenga stock', () => {
+    const inv = [fila('8365', '', 4), fila('8365', 'Gold', 1)];
+    expect(opcionesEstiloVenta('8365', inv)).toEqual([{ value: 'Gold', label: 'Gold — 1 ud' }]);
   });
   it('modelo sin desglosar: sin opciones', () => {
     expect(opcionesEstiloVenta('9999', [fila('9999', '', 3)])).toEqual([]);

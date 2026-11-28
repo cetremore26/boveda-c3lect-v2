@@ -119,6 +119,8 @@ export function opcionesModeloVenta(
   const porModelo = new Map<string, { value: string; stock: number }>();
   for (const i of inventario) {
     if (i.stock <= 0 || (marca && i.marca !== marca)) continue;
+    // La fila sin estilo de un modelo desglosado no se puede vender.
+    if (normalizarEstilo(i.estilo) === '' && modeloDesglosado(i.modelo, inventario)) continue;
     const clave = normalizarEstilo(i.modelo);
     const previo = porModelo.get(clave);
     if (previo) previo.stock += i.stock;
