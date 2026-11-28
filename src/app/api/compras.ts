@@ -5,6 +5,8 @@ export interface Compra {
   fecha: string;
   marca: string;
   modelo: string;
+  /** '' = sin estilo. */
+  estilo: string;
   cantidad: number;
   costoUnitario: number;
   costoTotal: number;
@@ -15,6 +17,7 @@ export interface DatosCompra {
   fecha: string;
   marca: string;
   modelo: string;
+  estilo?: string;
   cantidad: number;
   costoUnitario: number;
   categoria: string;
