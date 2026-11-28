@@ -18,6 +18,11 @@ export interface DatosCompra {
   marca: string;
   modelo: string;
   estilo?: string;
+  /**
+   * De qué estilo son las unidades que el modelo ya tenía sin estilo; se envía al
+   * registrar un estilo nuevo en un modelo con stock sin estilo. No se guarda en la compra.
+   */
+  estiloExistente?: string;
   cantidad: number;
   costoUnitario: number;
   categoria: string;

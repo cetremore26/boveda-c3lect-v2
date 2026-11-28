@@ -2,20 +2,26 @@ import { describe, expect, it } from 'vitest';
 import type { ItemInventario } from '../api/inventario';
 import {
   avisoEstiloNuevo,
+  compraAnteriorAlDesglose,
   esEstiloNuevo,
   estilosDelCatalogo,
   filasDeModelo,
+  mismoEstilo,
   opcionesEstiloConActual,
   modeloDesglosado,
   opcionesEstiloCompra,
+  preguntaEstiloExistente,
+  resolverEstiloExistente,
+  textoPreguntaEstiloExistente,
+  unidadesQueSalenAlEditar,
 } from './estilos';
 
-const fila = (modelo: string, estilo: string, marca = 'Curren'): ItemInventario => ({
+const fila = (modelo: string, estilo: string, marca = 'Curren', stock = 1): ItemInventario => ({
   id: `${modelo}-${estilo}`,
   marca,
   modelo,
   estilo,
-  stock: 1,
+  stock,
   costoUnitario: 10,
   categoria: 'Reloj',
   capitalItem: 10,
@@ -32,6 +38,28 @@ const productos = [
 describe('estilosDelCatalogo', () => {
   it('une por nombre normalizado, sin repetir ni vacíos', () => {
     expect(estilosDelCatalogo('Curren', '8365', productos)).toEqual(['Black Gold', 'Silver']);
+  });
+  it('descarta "N/A" sin distinguir mayúsculas, como la vista', () => {
+    const conNA = [
+      { nombre: 'Lattafa Yara', estilo: 'N/A' },
+      { nombre: 'Lattafa Yara', estilo: ' n/a ' },
+      { nombre: 'Lattafa Yara', estilo: 'EDP' },
+    ];
+    expect(estilosDelCatalogo('Lattafa', 'Yara', conNA)).toEqual(['EDP']);
+  });
+  it('conserva los espacios internos del estilo tal como se escribió (solo recorta los bordes)', () => {
+    const dobles = [
+      { nombre: 'Curren 8365', estilo: ' Black  Gold ' },
+      { nombre: 'Curren 8365', estilo: 'Black Gold' },
+    ];
+    expect(estilosDelCatalogo('Curren', '8365', dobles)).toEqual(['Black  Gold', 'Black Gold']);
+  });
+});
+
+describe('mismoEstilo', () => {
+  it('compara con trim y sin mayúsculas, sin colapsar espacios internos (igual que el backend)', () => {
+    expect(mismoEstilo(' black gold ', 'Black Gold')).toBe(true);
+    expect(mismoEstilo('Black  Gold', 'Black Gold')).toBe(false);
   });
 });
 
@@ -68,6 +96,10 @@ describe('opcionesEstiloCompra', () => {
       permiteSinEstilo: true,
     });
   });
+  it('los valores de las opciones son el estilo guardado, recortado y sin colapsar espacios', () => {
+    const inv = [fila('8365', ' Black  Silver ')];
+    expect(opcionesEstiloCompra('Curren', '8365', inv, []).opciones).toEqual(['Black  Silver']);
+  });
   it('sin filas: catálogo; permite sin estilo solo con 0 o 1 estilos', () => {
     expect(opcionesEstiloCompra('Curren', '8365', [], productos)).toEqual({
       opciones: ['Black Gold', 'Silver'],
@@ -101,6 +133,85 @@ describe('avisoEstiloNuevo', () => {
     expect(avisoEstiloNuevo('Curren', '8365', 'Rojo ', inv, productos)).toBe(
       'Se creará un borrador nuevo en el catálogo para el estilo "Rojo".',
     );
+  });
+  it('conserva los espacios internos del estilo escrito', () => {
+    expect(avisoEstiloNuevo('Curren', '8365', ' Rojo  Vivo ', inv, productos)).toBe(
+      'Se creará un borrador nuevo en el catálogo para el estilo "Rojo  Vivo".',
+    );
+  });
+});
+
+describe('compraAnteriorAlDesglose', () => {
+  const desglosado = [fila('8365', 'Black Gold'), fila('8365', 'Black Silver')];
+  it('compra sin estilo de un modelo desglosado: sí', () => {
+    expect(compraAnteriorAlDesglose({ modelo: '8365', estilo: '' }, desglosado)).toBe(true);
+    expect(compraAnteriorAlDesglose({ modelo: '8365', estilo: '  ' }, desglosado)).toBe(true);
+  });
+  it('compra con estilo, o modelo sin desglosar: no', () => {
+    expect(compraAnteriorAlDesglose({ modelo: '8365', estilo: 'Black Gold' }, desglosado)).toBe(false);
+    expect(compraAnteriorAlDesglose({ modelo: '9999', estilo: '' }, [fila('9999', '')])).toBe(false);
+  });
+});
+
+describe('preguntaEstiloExistente', () => {
+  const soloSinEstilo = [fila('8365', '', 'Curren', 3)];
+  it('modelo con unidades sin estilo y compra con estilo: pregunta por esas N unidades', () => {
+    expect(preguntaEstiloExistente('Curren', '8365', 'Rojo', soloSinEstilo, productos)).toEqual({
+      unidades: 3,
+      opciones: ['Black Gold', 'Silver'],
+      preseleccion: '',
+    });
+  });
+  it('compra sin estilo: no pregunta (un modelo de un solo estilo no cambia)', () => {
+    expect(preguntaEstiloExistente('Curren', '8365', '  ', soloSinEstilo, productos)).toBeNull();
+  });
+  it('fila sin estilo en 0, modelo ya desglosado o sin filas: no pregunta', () => {
+    const enCero = [fila('8365', '', 'Curren', 0)];
+    const desglosado = [fila('8365', 'Black Gold', 'Curren', 2)];
+    expect(preguntaEstiloExistente('Curren', '8365', 'Rojo', enCero, productos)).toBeNull();
+    expect(preguntaEstiloExistente('Curren', '8365', 'Rojo', desglosado, productos)).toBeNull();
+    expect(preguntaEstiloExistente('Curren', '8365', 'Rojo', [], productos)).toBeNull();
+  });
+  it('con un solo estilo en el catálogo, viene preseleccionado', () => {
+    const uno = [{ nombre: 'Curren 8365', estilo: 'Black Gold' }];
+    expect(preguntaEstiloExistente('Curren', '8365', 'Rojo', soloSinEstilo, uno)).toEqual({
+      unidades: 3,
+      opciones: ['Black Gold'],
+      preseleccion: 'Black Gold',
+    });
+  });
+  it('al editar una compra sin estilo del mismo modelo, descuenta las unidades que salen de esa fila', () => {
+    expect(preguntaEstiloExistente('Curren', '8365', 'Rojo', soloSinEstilo, productos, 2)?.unidades).toBe(1);
+    expect(preguntaEstiloExistente('Curren', '8365', 'Rojo', soloSinEstilo, productos, 3)).toBeNull();
+  });
+});
+
+describe('textoPreguntaEstiloExistente', () => {
+  it('singular y plural', () => {
+    expect(textoPreguntaEstiloExistente(1)).toBe('¿De qué estilo es la unidad que ya tienes?');
+    expect(textoPreguntaEstiloExistente(3)).toBe('¿De qué estilo son las 3 unidades que ya tienes?');
+  });
+});
+
+describe('unidadesQueSalenAlEditar', () => {
+  const original = { modelo: '8365', estilo: '', cantidad: 2 };
+  it('compra sin estilo que sigue en el mismo modelo: sus unidades salen de la fila sin estilo', () => {
+    expect(unidadesQueSalenAlEditar(original, '8365')).toBe(2);
+    expect(unidadesQueSalenAlEditar(original, ' 8365 ')).toBe(2);
+  });
+  it('compra con estilo, cambio de modelo o sin compra: 0', () => {
+    expect(unidadesQueSalenAlEditar({ ...original, estilo: 'Rojo' }, '8365')).toBe(0);
+    expect(unidadesQueSalenAlEditar(original, '8366')).toBe(0);
+    expect(unidadesQueSalenAlEditar(null, '8365')).toBe(0);
+  });
+});
+
+describe('resolverEstiloExistente', () => {
+  const pregunta = { unidades: 3, opciones: ['Black Gold'], preseleccion: 'Black Gold' };
+  it('usa lo escrito (recortado) o, si no hay nada, la preselección', () => {
+    expect(resolverEstiloExistente(pregunta, ' Black  Silver ')).toBe('Black  Silver');
+    expect(resolverEstiloExistente(pregunta, '')).toBe('Black Gold');
+    expect(resolverEstiloExistente({ ...pregunta, preseleccion: '' }, ' ')).toBe('');
   });
 });
 
