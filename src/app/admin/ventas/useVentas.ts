@@ -14,6 +14,7 @@ import {
   formDesdeVenta,
   formVacio,
   type FormState,
+  validarEstiloVenta,
 } from './venta-form';
 
 // Datos y acciones de la página de ventas: listado con filtros, opciones del
@@ -107,6 +108,8 @@ export function useVentas() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError('');
+    const errorEstilo = validarEstiloVenta(form, inventario);
+    if (errorEstilo) { setFormError(errorEstilo); return; }
     setGuardando(true);
     try {
       await ventasApi.crear(datosDesdeForm(form));

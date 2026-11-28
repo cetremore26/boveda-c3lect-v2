@@ -1,5 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
-import { recalcEstado, datosDesdeForm, formVacio, puedeEliminarVenta } from './venta-form';
+import type { ItemInventario } from '../../api/inventario';
+import {
+  recalcEstado, datosDesdeForm, formVacio, puedeEliminarVenta,
+  validarEstiloVenta, opcionesModeloVenta, opcionesEstiloVenta,
+} from './venta-form';
 
 const base = { ...formVacio(), precioVenta: '100000' };
 
@@ -59,5 +63,61 @@ describe('puedeEliminarVenta', () => {
   });
   it('no permite borrar una venta que viene de un pedido', () => {
     expect(puedeEliminarVenta({ orderId: 'ord-1' })).toBe(false);
+  });
+});
+
+const fila = (modelo: string, estilo: string, stock = 1, marca = 'Curren'): ItemInventario => ({
+  id: `${modelo}-${estilo}`, marca, modelo, estilo, stock,
+  costoUnitario: 10, categoria: 'Reloj', capitalItem: 10,
+});
+
+describe('validarEstiloVenta', () => {
+  const inv = [fila('8365', 'Black Silver'), fila('8365', 'Gold'), fila('9999', '')];
+  it('modelo desglosado sin estilo: da el mensaje', () => {
+    const f = { ...formVacio(), marca: 'Curren', modelo: '8365', estilo: '' };
+    expect(validarEstiloVenta(f, inv)).toBe('Indica el estilo de Curren 8365.');
+  });
+  it('modelo desglosado con estilo: null', () => {
+    const f = { ...formVacio(), marca: 'Curren', modelo: '8365', estilo: 'Gold' };
+    expect(validarEstiloVenta(f, inv)).toBeNull();
+  });
+  it('modelo sin desglosar sin estilo: null', () => {
+    const f = { ...formVacio(), marca: 'Curren', modelo: '9999', estilo: '' };
+    expect(validarEstiloVenta(f, inv)).toBeNull();
+  });
+});
+
+describe('opcionesModeloVenta', () => {
+  it('un modelo desglosado aparece una vez con el stock total', () => {
+    const inv = [fila('8365', 'A', 1), fila('8365', 'B', 2), fila('9999', '', 1), fila('7777', '', 0)];
+    expect(opcionesModeloVenta(inv, 'Curren')).toEqual([
+      { value: '8365', label: '8365 — 3 uds' },
+      { value: '9999', label: '9999 — 1 ud' },
+    ]);
+  });
+  it('excluye la fila sin estilo de un modelo desglosado del total', () => {
+    const inv = [fila('8365', '', 5), fila('8365', 'A', 2)];
+    expect(opcionesModeloVenta(inv, 'Curren')).toEqual([{ value: '8365', label: '8365 — 2 uds' }]);
+  });
+  it('deduplica sin distinguir mayúsculas', () => {
+    const inv = [fila('abc', 'A', 1), fila('ABC', 'B', 1)];
+    expect(opcionesModeloVenta(inv, '')).toHaveLength(1);
+  });
+});
+
+describe('opcionesEstiloVenta', () => {
+  it('modelo desglosado: estilos con su stock', () => {
+    const inv = [fila('8365', 'Black Silver', 1), fila('8365', 'Gold', 2), fila('8365', 'Agotado', 0)];
+    expect(opcionesEstiloVenta('8365', inv)).toEqual([
+      { value: 'Black Silver', label: 'Black Silver — 1 ud' },
+      { value: 'Gold', label: 'Gold — 2 uds' },
+    ]);
+  });
+  it('excluye la fila sin estilo aunque tenga stock', () => {
+    const inv = [fila('8365', '', 4), fila('8365', 'Gold', 1)];
+    expect(opcionesEstiloVenta('8365', inv)).toEqual([{ value: 'Gold', label: 'Gold — 1 ud' }]);
+  });
+  it('modelo sin desglosar: sin opciones', () => {
+    expect(opcionesEstiloVenta('9999', [fila('9999', '', 3)])).toEqual([]);
   });
 });
