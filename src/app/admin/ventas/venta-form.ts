@@ -1,5 +1,7 @@
 import type { DatosVenta, Venta } from '../../api/ventas';
+import type { ItemInventario } from '../../api/inventario';
 import { hoyLocal } from '../../lib/format';
+import { filasDeModelo, modeloDesglosado, normalizarEstilo } from '../estilos';
 
 // Estado, constantes y conversiones del formulario de ventas, sin React.
 
@@ -96,4 +98,45 @@ export const MENSAJE_VENTA_DE_PEDIDO =
 // El backend rechaza borrar ventas que vienen de un pedido.
 export function puedeEliminarVenta(v: Pick<Venta, 'orderId'>): boolean {
   return !v.orderId;
+}
+
+const etiquetaStock = (stock: number) => `${stock} ud${stock !== 1 ? 's' : ''}`;
+
+// Si el modelo tiene el stock repartido por estilo, la venta debe indicar cuál.
+export function validarEstiloVenta(f: FormState, inventario: ItemInventario[]): string | null {
+  if (modeloDesglosado(f.modelo, inventario) && !f.estilo.trim()) {
+    return `Indica el estilo de ${f.marca} ${f.modelo}.`;
+  }
+  return null;
+}
+
+// Modelos con stock para el selector de venta. Un modelo desglosado sale una
+// sola vez, con la suma del stock de sus estilos.
+export function opcionesModeloVenta(
+  inventario: ItemInventario[],
+  marca: string,
+): { value: string; label: string }[] {
+  const porModelo = new Map<string, { value: string; stock: number }>();
+  for (const i of inventario) {
+    if (i.stock <= 0 || (marca && i.marca !== marca)) continue;
+    const clave = normalizarEstilo(i.modelo);
+    const previo = porModelo.get(clave);
+    if (previo) previo.stock += i.stock;
+    else porModelo.set(clave, { value: i.modelo, stock: i.stock });
+  }
+  return [...porModelo.values()].map((m) => ({
+    value: m.value,
+    label: `${m.value} — ${etiquetaStock(m.stock)}`,
+  }));
+}
+
+// Estilos con stock de un modelo desglosado; vacío si el modelo no lo está.
+export function opcionesEstiloVenta(
+  modelo: string,
+  inventario: ItemInventario[],
+): { value: string; label: string }[] {
+  if (!modeloDesglosado(modelo, inventario)) return [];
+  return filasDeModelo(modelo, inventario)
+    .filter((i) => i.stock > 0 && normalizarEstilo(i.estilo) !== '')
+    .map((i) => ({ value: i.estilo, label: `${i.estilo} — ${etiquetaStock(i.stock)}` }));
 }

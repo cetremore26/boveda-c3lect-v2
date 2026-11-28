@@ -2,12 +2,15 @@ import type { ItemInventario } from '../../api/inventario';
 import type { Precio } from '../../api/precios';
 import type { ProductoAdmin } from '../../api/products';
 import { useMarcaModeloToggle, NUEVA_MARCA, NUEVO_MODELO } from '../../hooks/useMarcaModeloToggle';
-import { ESTADOS, FUENTES, recalcEstado, type FormState } from './venta-form';
+import { estilosDelCatalogo, modeloDesglosado } from '../estilos';
+import {
+  ESTADOS, FUENTES, opcionesEstiloVenta, opcionesModeloVenta, recalcEstado, type FormState,
+} from './venta-form';
 
 // Estilos definidos a nivel de módulo para que VentaForm no los pierda en cada render
 const inp = 'bg-[#0A0A0A] border border-white/10 rounded px-3 py-2 text-sm text-white focus:outline-none focus:border-[#C9A84C]/60 w-full';
 const sel = inp + ' cursor-pointer';
-const TITULO_BLOQUEADO = 'No se puede cambiar la marca ni el modelo de una venta: bórrala y créala de nuevo.';
+const TITULO_BLOQUEADO = 'No se puede cambiar la marca, el modelo ni el estilo de una venta: bórrala y créala de nuevo.';
 
 export function VentaForm({ title, f, setF, onSubmit, onCancel, error, saving, submitLabel, marcas, inventario, precios, productos, errorOpciones, edicion }: {
   title: string; f: FormState; setF: (fn: (prev: FormState) => FormState) => void;
@@ -23,12 +26,14 @@ export function VentaForm({ title, f, setF, onSubmit, onCancel, error, saving, s
 
   function onModeloChange(marca: string, modelo: string) {
     const precio = precios?.find(p => p.modelo === modelo && (!p.marca || p.marca === marca));
-    const nombreCompleto = `${marca} ${modelo}`.trim();
-    const estilos = [...new Set((productos ?? []).filter(p => p.nombre === nombreCompleto).map(p => p.estilo))];
+    const estilos = estilosDelCatalogo(marca, modelo, productos ?? []);
+    // Modelo desglosado: los estilos son los de su inventario; si no, los del catálogo.
+    const conStock = opcionesEstiloVenta(modelo, inventario ?? []).map(o => o.value);
+    const unico = modeloDesglosado(modelo, inventario ?? []) ? conStock : estilos;
     setF(p => ({
       ...p,
       modelo,
-      estilo: estilos.length === 1 ? estilos[0] : '',
+      estilo: unico.length === 1 ? unico[0] : '',
       costoProducto: precio ? String(precio.costoTotal) : p.costoProducto,
     }));
   }
@@ -50,9 +55,7 @@ export function VentaForm({ title, f, setF, onSubmit, onCancel, error, saving, s
   // - Si hay precios pero no inventario → muestra todos los productos (editar venta)
   const modeloOpciones: { value: string; label: string }[] =
     disponibles.length > 0
-      ? disponibles
-          .filter(i => !f.marca || i.marca === f.marca)
-          .map(i => ({ value: i.modelo, label: `${i.modelo} — ${i.stock} ud${i.stock !== 1 ? 's' : ''}` }))
+      ? opcionesModeloVenta(disponibles, f.marca)
       : (precios ?? [])
           .filter(p => !f.marca || p.marca === f.marca)
           .map(p => ({ value: p.modelo, label: p.modelo }));
@@ -69,8 +72,10 @@ export function VentaForm({ title, f, setF, onSubmit, onCancel, error, saving, s
     }
   }
 
-  const nombreCompletoActual = `${f.marca} ${f.modelo}`.trim();
-  let estilosDisponibles = [...new Set((productos ?? []).filter(p => p.nombre === nombreCompletoActual).map(p => p.estilo))];
+  // Modelo con stock repartido por estilo: el estilo es obligatorio y muestra su stock.
+  const estilosConStock = edicion ? [] : opcionesEstiloVenta(f.modelo, inventario ?? []);
+  const desglosado = estilosConStock.length > 0;
+  let estilosDisponibles = estilosDelCatalogo(f.marca, f.modelo, productos ?? []);
   if (f.estilo && !estilosDisponibles.includes(f.estilo)) estilosDisponibles = [f.estilo, ...estilosDisponibles];
 
   const precioCierreActual = precios?.find(p => p.modelo === f.modelo && (!p.marca || p.marca === f.marca))?.precioCierre ?? null;
@@ -139,8 +144,16 @@ export function VentaForm({ title, f, setF, onSubmit, onCancel, error, saving, s
             </div>
           )}
         </div>
-        <div><label className="text-xs text-white/40 mb-1 block">Estilo</label>
-          {estilosDisponibles.length > 0 ? (
+        <div><label className="text-xs text-white/40 mb-1 block">Estilo{desglosado ? ' *' : ''}</label>
+          {edicion ? (
+            <input type="text" disabled value={f.estilo} title={TITULO_BLOQUEADO}
+              className={inp + ' opacity-50 cursor-not-allowed'} />
+          ) : desglosado ? (
+            <select required value={f.estilo} onChange={e => setF(p => ({ ...p, estilo: e.target.value }))} className={sel}>
+              <option value="">Seleccionar…</option>
+              {estilosConStock.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+          ) : estilosDisponibles.length > 0 ? (
             <select value={f.estilo} onChange={e => setF(p => ({ ...p, estilo: e.target.value }))} className={sel}>
               <option value="">Seleccionar…</option>
               {estilosDisponibles.map(e => <option key={e} value={e}>{e}</option>)}

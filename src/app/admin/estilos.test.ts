@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ItemInventario } from '../api/inventario';
 import {
+  avisoEstiloNuevo,
   esEstiloNuevo,
   estilosDelCatalogo,
   filasDeModelo,
@@ -44,6 +45,12 @@ describe('filasDeModelo / modeloDesglosado', () => {
     expect(modeloDesglosado('9999', inv)).toBe(false);
     expect(modeloDesglosado('0000', inv)).toBe(false);
   });
+  it('un estilo solo con espacios no cuenta como desglose', () => {
+    expect(modeloDesglosado('7777', [fila('7777', '  ')])).toBe(false);
+  });
+  it('compara el modelo sin distinguir mayúsculas', () => {
+    expect(filasDeModelo('abc', [fila('ABC', '')])).toHaveLength(1);
+  });
 });
 
 describe('opcionesEstiloCompra', () => {
@@ -80,5 +87,18 @@ describe('esEstiloNuevo', () => {
   it('normaliza espacios y mayúsculas', () => {
     expect(esEstiloNuevo('black gold ', ['Black Gold'])).toBe(false);
     expect(esEstiloNuevo('Rojo', ['Black Gold'])).toBe(true);
+  });
+});
+
+describe('avisoEstiloNuevo', () => {
+  const inv = [fila('8365', 'Silver')];
+  it('estilo conocido o vacío: sin aviso', () => {
+    expect(avisoEstiloNuevo('Curren', '8365', ' silver', inv, productos)).toBeNull();
+    expect(avisoEstiloNuevo('Curren', '8365', '', inv, productos)).toBeNull();
+  });
+  it('estilo nuevo: avisa con el texto del estilo', () => {
+    expect(avisoEstiloNuevo('Curren', '8365', 'Rojo ', inv, productos)).toBe(
+      'Se creará un borrador nuevo en el catálogo para el estilo "Rojo".',
+    );
   });
 });

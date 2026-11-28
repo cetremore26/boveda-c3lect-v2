@@ -67,3 +67,18 @@ export function opcionesEstiloCompra(
 export function esEstiloNuevo(estilo: string, conocidos: string[]): boolean {
   return !conocidos.some((c) => mismoEstilo(c, estilo));
 }
+
+/** Aviso de confirmación si la compra crea un estilo que aún no existe; si no, null. */
+export function avisoEstiloNuevo(
+  marca: string,
+  modelo: string,
+  estilo: string,
+  inventario: ItemInventario[],
+  productos: { nombre: string; estilo: string }[],
+): string | null {
+  const texto = limpiar(estilo);
+  if (!texto) return null;
+  const { opciones } = opcionesEstiloCompra(marca, modelo, inventario, productos);
+  if (!esEstiloNuevo(texto, opciones)) return null;
+  return `Se creará un borrador nuevo en el catálogo para el estilo "${texto}".`;
+}

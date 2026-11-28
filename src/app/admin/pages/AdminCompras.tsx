@@ -4,11 +4,13 @@ import { comprasApi, type Compra } from '../../api/compras';
 import { mensajeDeError, type Paginado } from '../../api/common';
 import { inventarioApi, type ItemInventario } from '../../api/inventario';
 import { marcasApi } from '../../api/marcas';
+import { productsApi, type ProductoAdmin } from '../../api/products';
 import { metricsApi, type Financiero } from '../../api/metrics';
 import { formatPrecio as COP, formatFecha as fmtFecha, hoyLocal } from '../../lib/format';
 import { useApiQuery } from '../../hooks/useApiQuery';
 import { useMarcaModeloToggle, NUEVA_MARCA, NUEVO_MODELO } from '../../hooks/useMarcaModeloToggle';
 import { useRefetchOnFocus } from '../../hooks/useRefetchOnFocus';
+import { avisoEstiloNuevo, opcionesEstiloCompra } from '../estilos';
 
 const CATEGORIAS = ['Reloj', 'Perfume', 'Accesorio'];
 
@@ -16,42 +18,64 @@ const CATEGORIAS = ['Reloj', 'Perfume', 'Accesorio'];
 function formVacio() {
   return {
     fecha: hoyLocal(),
-    marca: '', modelo: '', cantidad: '1', costoUnitario: '', categoria: 'Reloj',
+    marca: '', modelo: '', estilo: '', cantidad: '1', costoUnitario: '', categoria: 'Reloj',
   };
 }
 type FormState = ReturnType<typeof formVacio>;
 
 const inp = 'bg-[#0A0A0A] border border-white/10 rounded px-3 py-2 text-sm text-white focus:outline-none focus:border-[#C9A84C]/60 w-full';
 const sel = inp + ' cursor-pointer';
+const NUEVO_ESTILO = '__nuevo_estilo__';
 
-function CompraForm({ title, f, setF, costoPreview, onSubmit, onCancel, error, saving, submitLabel, marcas, modelosPorMarca, errorOpciones }: {
+function CompraForm({ title, f, setF, costoPreview, onSubmit, onCancel, error, saving, submitLabel, marcas, modelosPorMarca, errorOpciones, inventario, productos }: {
   title: string; f: FormState; setF: (fn: (p: FormState) => FormState) => void;
   costoPreview: number; onSubmit: (e: React.FormEvent) => void; onCancel: () => void;
   error: string; saving: boolean; submitLabel: string; marcas: string[]; modelosPorMarca: Record<string, string[]>;
-  errorOpciones: boolean;
+  errorOpciones: boolean; inventario: ItemInventario[]; productos: ProductoAdmin[];
 }) {
   const modelosDisponibles = modelosPorMarca[f.marca] ?? [];
   const { modoMarcaNueva, setModoMarcaNueva, modoModeloNuevo, setModoModeloNuevo } =
     useMarcaModeloToggle(f.marca, f.modelo, marcas, modelosDisponibles);
 
+  const { opciones: estilosOpciones, permiteSinEstilo } =
+    opcionesEstiloCompra(f.marca, f.modelo, inventario, productos);
+  // Al editar, una compra con un estilo que ya no está en las opciones se muestra como texto.
+  const [modoEstiloNuevo, setModoEstiloNuevo] = useState(
+    () => !!f.estilo && !estilosOpciones.some(o => o.toLowerCase() === f.estilo.trim().toLowerCase()),
+  );
+  const soloSinEstilo = estilosOpciones.length === 0 && permiteSinEstilo;
+
+  function handleEstiloChange(value: string) {
+    if (value === NUEVO_ESTILO) {
+      setModoEstiloNuevo(true);
+      setF(p => ({ ...p, estilo: '' }));
+    } else {
+      setF(p => ({ ...p, estilo: value }));
+    }
+  }
+
   function handleMarcaChange(value: string) {
     if (value === NUEVA_MARCA) {
       setModoMarcaNueva(true);
       setModoModeloNuevo(true);
-      setF(p => ({ ...p, marca: '', modelo: '' }));
+      setModoEstiloNuevo(false);
+      setF(p => ({ ...p, marca: '', modelo: '', estilo: '' }));
     } else {
       setModoMarcaNueva(false);
       setModoModeloNuevo(false);
-      setF(p => ({ ...p, marca: value, modelo: '' }));
+      setModoEstiloNuevo(false);
+      setF(p => ({ ...p, marca: value, modelo: '', estilo: '' }));
     }
   }
 
   function handleModeloChange(value: string) {
     if (value === NUEVO_MODELO) {
       setModoModeloNuevo(true);
-      setF(p => ({ ...p, modelo: '' }));
+      setModoEstiloNuevo(false);
+      setF(p => ({ ...p, modelo: '', estilo: '' }));
     } else {
-      setF(p => ({ ...p, modelo: value }));
+      setModoEstiloNuevo(false);
+      setF(p => ({ ...p, modelo: value, estilo: '' }));
     }
   }
 
@@ -59,7 +83,7 @@ function CompraForm({ title, f, setF, costoPreview, onSubmit, onCancel, error, s
     <form onSubmit={onSubmit} className="rounded-lg border p-5 mb-5" style={{ background: '#161616', borderColor: 'rgba(201,168,76,0.2)' }}>
       <h2 className="text-sm font-medium text-[#C9A84C] mb-4">{title}</h2>
       {errorOpciones && <p className="text-xs text-red-400 mb-3">No se pudieron cargar marcas/modelos existentes — puedes escribirlos manualmente.</p>}
-      <div className="grid grid-cols-2 md:grid-cols-6 gap-3 mb-4">
+      <div className="grid grid-cols-2 md:grid-cols-7 gap-3 mb-4">
         <div><label className="text-xs text-white/40 mb-1 block">Fecha *</label>
           <input type="date" required value={f.fecha} onChange={e => setF(p => ({ ...p, fecha: e.target.value }))} className={inp} /></div>
         <div><label className="text-xs text-white/40 mb-1 block">Marca *</label>
@@ -95,6 +119,27 @@ function CompraForm({ title, f, setF, costoPreview, onSubmit, onCancel, error, s
               <option value="">Seleccionar modelo…</option>
               {modelosDisponibles.map(m => <option key={m} value={m}>{m}</option>)}
               <option value={NUEVO_MODELO}>+ Nuevo modelo (no listado)</option>
+            </select>
+          )}
+        </div>
+        <div><label className="text-xs text-white/40 mb-1 block">Estilo{permiteSinEstilo ? '' : ' *'}</label>
+          {modoEstiloNuevo ? (
+            <div>
+              <div className="flex gap-2">
+                <input type="text" required={!permiteSinEstilo} placeholder="Black Silver..." value={f.estilo} onChange={e => setF(p => ({ ...p, estilo: e.target.value }))} className={inp} />
+                <button type="button" onClick={() => { setModoEstiloNuevo(false); setF(p => ({ ...p, estilo: '' })); }} className="text-xs text-white/40 hover:text-white whitespace-nowrap px-2">
+                  Elegir existente
+                </button>
+              </div>
+              {soloSinEstilo && f.modelo && (
+                <p className="text-[11px] text-white/40 mt-1">Solo si es un estilo distinto al que ya tienes en inventario.</p>
+              )}
+            </div>
+          ) : (
+            <select required={!permiteSinEstilo} value={f.estilo} onChange={e => handleEstiloChange(e.target.value)} className={sel}>
+              {permiteSinEstilo ? <option value="">Sin estilo</option> : <option value="">Seleccionar estilo…</option>}
+              {estilosOpciones.map(o => <option key={o} value={o}>{o}</option>)}
+              <option value={NUEVO_ESTILO}>+ Nuevo estilo</option>
             </select>
           )}
         </div>
@@ -193,7 +238,19 @@ export default function AdminCompras() {
   const inventarioData = inventarioQuery.data;
   const inventarioItems = useMemo(() => inventarioData ?? [], [inventarioData]);
 
-  const errorOpciones = !!marcasQuery.error || !!inventarioQuery.error;
+  const productosQuery = useApiQuery<ProductoAdmin[]>(async (signal) => {
+    return productsApi.listar({}, signal);
+  }, []);
+  const productosData = productosQuery.data;
+  const productos = useMemo(() => productosData ?? [], [productosData]);
+
+  const errorOpciones = !!marcasQuery.error || !!inventarioQuery.error || !!productosQuery.error;
+
+  // Antes de guardar, avisa si la compra crea un estilo nuevo (borrador en el catálogo).
+  const confirmarEstiloNuevo = (f: FormState) => {
+    const aviso = avisoEstiloNuevo(f.marca, f.modelo, f.estilo, inventarioItems, productos);
+    return !aviso || window.confirm(aviso);
+  };
 
   const modelosPorMarca = useMemo(() => {
     const map: Record<string, string[]> = {};
@@ -214,10 +271,12 @@ export default function AdminCompras() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError('');
+    if (!confirmarEstiloNuevo(form)) return;
     setGuardando(true);
     try {
       await comprasApi.crear({
         fecha: form.fecha, marca: form.marca, modelo: form.modelo,
+        estilo: form.estilo.trim(),
         cantidad: Number(form.cantidad),
         costoUnitario: Number(form.costoUnitario),
         categoria: form.categoria,
@@ -240,6 +299,7 @@ export default function AdminCompras() {
       fecha:         c.fecha.split('T')[0],
       marca:         c.marca,
       modelo:        c.modelo,
+      estilo:        c.estilo ?? '',
       cantidad:      String(c.cantidad),
       costoUnitario: String(c.costoUnitario),
       categoria:     c.categoria,
@@ -249,6 +309,7 @@ export default function AdminCompras() {
   const handleEditSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editId) return;
+    if (!confirmarEstiloNuevo(editForm)) return;
     setGuardando(true);
     setEditError('');
     try {
@@ -256,6 +317,7 @@ export default function AdminCompras() {
         fecha:         editForm.fecha,
         marca:         editForm.marca,
         modelo:        editForm.modelo,
+        estilo:        editForm.estilo.trim(),
         cantidad:      Number(editForm.cantidad),
         costoUnitario: Number(editForm.costoUnitario),
         categoria:     editForm.categoria,
@@ -313,6 +375,7 @@ export default function AdminCompras() {
           onSubmit={handleSubmit} onCancel={() => setShowForm(false)}
           error={formError} saving={guardando} submitLabel="Guardar compra"
           marcas={marcas} modelosPorMarca={modelosPorMarca} errorOpciones={errorOpciones}
+          inventario={inventarioItems} productos={productos}
         />
       )}
 
@@ -323,6 +386,7 @@ export default function AdminCompras() {
           onSubmit={handleEditSave} onCancel={() => { setEditId(null); setEditError(''); }}
           error={editError} saving={guardando} submitLabel="Guardar cambios"
           marcas={marcas} modelosPorMarca={modelosPorMarca} errorOpciones={errorOpciones}
+          inventario={inventarioItems} productos={productos}
         />
       )}
 
@@ -353,7 +417,7 @@ export default function AdminCompras() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b" style={{ borderColor: 'rgba(255,255,255,0.08)' }}>
-                {['Fecha','Marca','Modelo','Cantidad','Costo Unitario','Costo Total','Categoría',''].map(h => (
+                {['Fecha','Marca','Modelo','Estilo','Cantidad','Costo Unitario','Costo Total','Categoría',''].map(h => (
                   <th key={h} className="text-left px-4 py-3 text-xs text-white/40 uppercase tracking-wider font-medium whitespace-nowrap">{h}</th>
                 ))}
               </tr>
@@ -364,6 +428,7 @@ export default function AdminCompras() {
                   <td className="px-4 py-3 text-white/70 whitespace-nowrap">{fmtFecha(c.fecha)}</td>
                   <td className="px-4 py-3 text-white/60 whitespace-nowrap">{c.marca}</td>
                   <td className="px-4 py-3 text-white max-w-[220px] truncate">{c.modelo}</td>
+                  <td className="px-4 py-3 text-white/60 whitespace-nowrap">{c.estilo || '—'}</td>
                   <td className="px-4 py-3 text-white/80 text-center">{c.cantidad}</td>
                   <td className="px-4 py-3 text-white/70 whitespace-nowrap">{COP(c.costoUnitario)}</td>
                   <td className="px-4 py-3 text-white font-medium whitespace-nowrap">{COP(c.costoTotal)}</td>
@@ -380,7 +445,7 @@ export default function AdminCompras() {
             </tbody>
             <tfoot>
               <tr className="border-t" style={{ borderColor: 'rgba(255,255,255,0.08)' }}>
-                <td colSpan={5} className="px-4 py-3 text-xs text-white/40 uppercase tracking-wider">Total página</td>
+                <td colSpan={6} className="px-4 py-3 text-xs text-white/40 uppercase tracking-wider">Total página</td>
                 <td className="px-4 py-3 text-white font-semibold whitespace-nowrap">{COP(data.reduce((s, c) => s + c.costoTotal, 0))}</td>
                 <td colSpan={2} />
               </tr>
