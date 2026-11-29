@@ -23,6 +23,17 @@ export default function MetaDeRuta() {
   const meta = metaDeRuta(pathname, producto);
   const clave = JSON.stringify(meta);
 
+  // Los datos de producto (JSON-LD) los escribe solo el middleware, con
+  // precio de invitado y reseñas. Aquí no se regeneran (el navegador no tiene
+  // el resumen de reseñas y quitaría las estrellas); solo se borran cuando se
+  // navega fuera del producto para el que se escribieron.
+  const idProducto = ruta.tipo === "producto" ? ruta.id : null;
+  useEffect(() => {
+    document.head.querySelectorAll<HTMLScriptElement>("script[data-seo-producto]").forEach((s) => {
+      if (s.dataset.seoProducto !== idProducto) s.remove();
+    });
+  }, [idProducto]);
+
   useEffect(() => {
     aplicarMeta(meta, pathname);
     // `clave` resume `meta`; el objeto se recrea en cada render.

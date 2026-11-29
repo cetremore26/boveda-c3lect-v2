@@ -123,6 +123,7 @@ Las cabeceras de seguridad (CSP, X-Frame-Options…) están en `public/_headers`
 La carpeta `functions/` corre en Cloudflare antes de servir cada página:
 
 - `functions/_middleware.ts` escribe en el HTML el título, la descripción, Open Graph y la `<link rel="canonical">` de cada ruta, marca `noindex` en cuenta, login, checkout y búsqueda, y responde **404** a las rutas y productos que no existen. Las reglas están en `src/app/lib/seo.ts`, que también usa `<MetaDeRuta>` al navegar dentro de la SPA.
+- En las fichas de producto, el middleware agrega datos estructurados `schema.org/Product` (JSON-LD) con precio de invitado en COP, disponibilidad, marca, imágenes y, si hay reseñas publicadas, el promedio de estrellas. Así Google puede mostrar precio y estrellas en los resultados.
 - `functions/sitemap.xml.ts` genera `/sitemap.xml` con el catálogo de Supabase en cada petición (con una hora de caché).
 - `public/_routes.json` saca de las Functions los archivos estáticos (`/assets`, `/images`, …) para no gastar invocaciones.
 

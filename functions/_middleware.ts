@@ -9,7 +9,7 @@
 //
 // Los archivos estáticos (/assets, /images, ...) no pasan por aquí: los
 // excluye public/_routes.json.
-import { clasificarRuta, metaDeRuta, ORIGEN, type MetaPagina } from "../src/app/lib/seo";
+import { clasificarRuta, jsonLdSeguro, metaDeRuta, ORIGEN, type MetaPagina, type Ruta } from "../src/app/lib/seo";
 import { buscarProducto, type EnvSupabase } from "../src/edge/catalogo";
 import { CABECERAS_SEGURIDAD } from "../src/edge/cabeceras";
 
@@ -17,7 +17,7 @@ function escaparAtributo(valor: string): string {
   return valor.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 }
 
-function reescritor(meta: MetaPagina, pathname: string): HTMLRewriter {
+function reescritor(meta: MetaPagina, ruta: Ruta, pathname: string): HTMLRewriter {
   const contenido = (valor: string) => ({
     element(el: Element) {
       el.setAttribute("content", valor);
@@ -40,6 +40,15 @@ function reescritor(meta: MetaPagina, pathname: string): HTMLRewriter {
       element(el) {
         if (meta.canonica) {
           el.append(`<link rel="canonical" href="${escaparAtributo(meta.canonica)}" />`, { html: true });
+        }
+        // Datos de producto para Google. Solo se escriben aquí, en el HTML
+        // inicial (que es lo que Google procesa); <MetaDeRuta> los quita al
+        // navegar a otra página para que no queden los de un producto viejo.
+        if (meta.jsonLd && ruta.tipo === "producto") {
+          el.append(
+            `<script type="application/ld+json" data-seo-producto="${escaparAtributo(ruta.id)}">${jsonLdSeguro(meta.jsonLd)}</script>`,
+            { html: true },
+          );
         }
       },
     });
@@ -72,7 +81,7 @@ export const onRequest: PagesFunction<EnvSupabase> = async (context) => {
   headers.delete("ETag");
   headers.delete("Last-Modified");
 
-  return reescritor(meta, pathname).transform(
+  return reescritor(meta, ruta, pathname).transform(
     new Response(respuesta.body, { status: meta.estado, headers }),
   );
 };

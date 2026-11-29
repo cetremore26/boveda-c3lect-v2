@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clasificarRuta, metaDeRuta, rutaProducto, sitemapXml, urlImagen, type ProductoSeo } from "./seo";
+import { clasificarRuta, jsonLdSeguro, metaDeRuta, rutaProducto, sitemapXml, urlImagen, type ProductoSeo } from "./seo";
 
 const perfume: ProductoSeo = {
   id: "p-armaf-odyssey",
@@ -87,6 +87,62 @@ describe("metaDeRuta", () => {
   });
 
   it("rutas desconocidas → 404", () => expect(metaDeRuta("/catalog/zapatos").estado).toBe(404));
+});
+
+describe("datos estructurados de producto (JSON-LD)", () => {
+  const completo: ProductoSeo = {
+    ...reloj,
+    imgs: ["images/relojes/q&q-1.webp", "images\\relojes\\q&q-2.webp"],
+    precio: 189000,
+    disponible: true,
+    resenas: { promedio: 4.5, total: 2 },
+  };
+
+  it("publica nombre, marca, imágenes, precio en COP y disponibilidad", () => {
+    const d = metaDeRuta("/product/r-q&q-q949j401y-plata", completo).jsonLd!;
+    expect(d).toMatchObject({
+      "@type": "Product",
+      name: "Q&Q Q949J401Y — Plata",
+      sku: "r-q&q-q949j401y-plata",
+      brand: { "@type": "Brand", name: "Q&Q" },
+      image: ["https://c3lect.com/images/relojes/q&q-1.webp", "https://c3lect.com/images/relojes/q&q-2.webp"],
+      offers: {
+        "@type": "Offer",
+        url: "https://c3lect.com/product/r-q&q-q949j401y-plata",
+        priceCurrency: "COP",
+        price: 189000,
+        availability: "https://schema.org/InStock",
+      },
+      aggregateRating: { ratingValue: 4.5, reviewCount: 2, bestRating: 5, worstRating: 1 },
+    });
+  });
+
+  it("agotado → OutOfStock", () => {
+    const d = metaDeRuta("/product/x", { ...completo, disponible: false }).jsonLd!;
+    expect((d.offers as Record<string, unknown>).availability).toBe("https://schema.org/OutOfStock");
+  });
+
+  it("sin reseñas no publica estrellas; sin precio no publica oferta", () => {
+    const d = metaDeRuta("/product/x", { ...completo, resenas: null, precio: null }).jsonLd!;
+    expect(d).not.toHaveProperty("aggregateRating");
+    expect(d).not.toHaveProperty("offers");
+  });
+
+  it("usa la descripción completa del perfume, sin recortar", () => {
+    const d = metaDeRuta("/product/p-armaf-odyssey", perfume).jsonLd!;
+    expect(d.description).toBe(perfume.descripcion!.trim());
+  });
+
+  it("solo las fichas de producto llevan JSON-LD", () => {
+    expect(metaDeRuta("/catalog").jsonLd).toBeUndefined();
+    expect(metaDeRuta("/product/x", null).jsonLd).toBeUndefined();
+  });
+
+  it("jsonLdSeguro impide cerrar la etiqueta <script> desde los datos", () => {
+    const texto = jsonLdSeguro({ name: "</script><script>alert(1)</script>" });
+    expect(texto).not.toContain("</script>");
+    expect(JSON.parse(texto)).toEqual({ name: "</script><script>alert(1)</script>" });
+  });
 });
 
 describe("utilidades", () => {
