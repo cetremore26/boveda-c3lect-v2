@@ -23,6 +23,11 @@ export interface ProductoSeo {
   marca?: string | null;
   imgs: string[];
   descripcion?: string | null;
+  /** Precio que ve un visitante sin sesión (con promociones para invitados). */
+  precio?: number | null;
+  disponible?: boolean;
+  /** Resumen de las reseñas publicadas; sin reseñas no se publican estrellas. */
+  resenas?: { promedio: number; total: number } | null;
 }
 
 export interface MetaPagina {
@@ -34,6 +39,8 @@ export interface MetaPagina {
   imagen: string;
   /** Código HTTP con el que el servidor debe responder esta ruta. */
   estado: 200 | 404;
+  /** Datos estructurados schema.org (JSON-LD), solo en fichas de producto. */
+  jsonLd?: Record<string, unknown>;
 }
 
 export type Ruta =
@@ -160,14 +167,65 @@ function metaProducto(p: ProductoSeo): MetaPagina {
   const descripcion = p.descripcion
     ? recortar(p.descripcion)
     : `${NOMBRE_CATEGORIA[p.cat]}${marca} ${p.display} en C3LECT. Envío a todo Colombia.`;
+  const canonica = ORIGEN + rutaProducto(p.id);
   return {
     titulo: `${p.display} | ${MARCA}`,
     descripcion,
-    canonica: ORIGEN + rutaProducto(p.id),
+    canonica,
     indexable: true,
     imagen: p.imgs[0] ? urlImagen(p.imgs[0]) : IMAGEN_HOME,
     estado: 200,
+    jsonLd: datosProducto(p, canonica, p.descripcion?.trim() || descripcion),
   };
+}
+
+/**
+ * Ficha schema.org/Product para los resultados enriquecidos de Google
+ * (precio, disponibilidad y estrellas). Todo lo que va aquí tiene que verse
+ * también en la página: Google penaliza los datos que el visitante no ve.
+ * Por eso el precio es el de invitado (Googlebot no tiene sesión) y las
+ * estrellas solo salen cuando hay reseñas publicadas.
+ */
+function datosProducto(p: ProductoSeo, url: string, descripcion: string): Record<string, unknown> {
+  const datos: Record<string, unknown> = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: p.display,
+    sku: p.id,
+    description: descripcion,
+    image: p.imgs.length > 0 ? p.imgs.map(urlImagen) : [IMAGEN_HOME],
+    url,
+  };
+  if (p.marca) datos.brand = { "@type": "Brand", name: p.marca };
+  if (p.precio != null && p.precio > 0) {
+    datos.offers = {
+      "@type": "Offer",
+      url,
+      priceCurrency: "COP",
+      price: p.precio,
+      availability: p.disponible === false ? "https://schema.org/OutOfStock" : "https://schema.org/InStock",
+      seller: { "@type": "Organization", name: MARCA },
+    };
+  }
+  if (p.resenas && p.resenas.total > 0) {
+    datos.aggregateRating = {
+      "@type": "AggregateRating",
+      ratingValue: p.resenas.promedio,
+      reviewCount: p.resenas.total,
+      bestRating: 5,
+      worstRating: 1,
+    };
+  }
+  return datos;
+}
+
+/**
+ * JSON listo para ir dentro de <script type="application/ld+json">. Se
+ * escapa "<" para que un "</script>" en un nombre o descripción no pueda
+ * cerrar la etiqueta antes de tiempo.
+ */
+export function jsonLdSeguro(datos: Record<string, unknown>): string {
+  return JSON.stringify(datos).replace(/</g, "\\u003c");
 }
 
 const NO_ENCONTRADA: MetaPagina = {
