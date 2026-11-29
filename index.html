@@ -26,7 +26,12 @@
            puede volver a "No verificado". -->
       <meta name="facebook-domain-verification" content="b3997j6k9z61bix1vssrpwsckr03ck" />
 
-      <link rel="canonical" href="https://c3lect.com/" />
+      <!-- Sin etiqueta canónica fija: este HTML se sirve en TODAS las
+           rutas de la SPA, y una canónica fija a la home le decía a Google
+           que /catalog, /product/... eran copias de la home. La canónica de
+           cada ruta la escribe el middleware de Cloudflare
+           (functions/_middleware.ts) y, al navegar, <MetaDeRuta>. Los meta
+           de abajo son los de la home y ambos los reescriben por ruta. -->
       <!--
         html/body NO deben tener height:100% — eso fuerza al body a la
         altura exacta del viewport y, junto con overflow-x:hidden, el
