@@ -5,6 +5,7 @@ import Navigation from "./Navigation";
 import Footer from "./Footer";
 import CartDrawer from "./CartDrawer";
 import OfflineBanner from "./OfflineBanner";
+import MetaDeRuta from "./MetaDeRuta";
 import { useMetaPixelRouteTracking } from "../hooks/useMetaPixelRouteTracking";
 import { CartProvider } from "../context/CartContext";
 import { ProductosProvider } from "../context/ProductosContext";
@@ -17,6 +18,7 @@ export default function Root() {
   return (
     <ProductosProvider>
       <CartProvider>
+        <MetaDeRuta />
         <div className="min-h-screen flex flex-col bg-[#0A0A0A]">
           <OfflineBanner />
           <ScrollRestoration />
