@@ -4,12 +4,14 @@ import {
   avisoEstiloNuevo,
   compraAnteriorAlDesglose,
   esEstiloNuevo,
+  estiloValido,
   estilosDelInventario,
   estilosDelCatalogo,
   filasDeModelo,
   mismoEstilo,
   opcionesEstiloConActual,
   modeloDesglosado,
+  normalizarEstilo,
   opcionesEstiloCompra,
   preguntaEstiloExistente,
   resolverEstiloExistente,
@@ -211,5 +213,19 @@ describe('opcionesEstiloConActual', () => {
   });
   it('variante de mayúsculas: agrega el valor actual primero', () => {
     expect(opcionesEstiloConActual(['Silver'], 'silver')).toEqual(['silver', 'Silver']);
+  });
+});
+
+describe('N/A no es un estilo', () => {
+  it('normalizarEstilo lo trata como vacío y estiloValido lo rechaza', () => {
+    expect(normalizarEstilo(' N/A ')).toBe('');
+    expect(mismoEstilo('n/a', '')).toBe(true);
+    expect(estiloValido('N/A')).toBe(false);
+    expect(estiloValido('  ')).toBe(false);
+    expect(estiloValido(undefined)).toBe(false);
+    expect(estiloValido('Negro')).toBe(true);
+  });
+  it('el catálogo no ofrece "N/A" como estilo', () => {
+    expect(estilosDelCatalogo('Lattafa', 'Yara', [{ nombre: 'Lattafa Yara', estilo: 'N/A' }])).toEqual([]);
   });
 });

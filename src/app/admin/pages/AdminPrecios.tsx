@@ -8,7 +8,7 @@ import { formatPrecio as COP } from '../../lib/format';
 import { useApiQuery } from '../../hooks/useApiQuery';
 import { useRefetchOnFocus } from '../../hooks/useRefetchOnFocus';
 import { useMarcaModeloToggle, NUEVA_MARCA, NUEVO_MODELO } from '../../hooks/useMarcaModeloToggle';
-import { estilosDelInventario } from '../estilos';
+import { estiloValido, estilosDelInventario } from '../estilos';
 
 const NUEVO_ESTILO = '__nuevo_estilo__';
 
@@ -110,6 +110,10 @@ export default function AdminPrecios() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError('');
+    if (!estiloValido(form.estilo)) {
+      setFormError('Indica el estilo de la variante.');
+      return;
+    }
     setGuardando(true);
     try {
       await preciosApi.crear({
@@ -285,8 +289,8 @@ export default function AdminPrecios() {
                     <td className="px-4 py-3 text-white/60 whitespace-nowrap">{p.marca}</td>
                     <td className="px-4 py-3 text-white max-w-[180px] truncate">{p.modelo}</td>
                     <td className="px-4 py-3 text-white/70 whitespace-nowrap">
-                      {p.estilo || '—'}
-                      {!p.estilo.trim() && (
+                      {estiloValido(p.estilo) ? p.estilo : '—'}
+                      {!estiloValido(p.estilo) && (
                         <span className="ml-2 text-xs px-2 py-0.5 rounded-full" style={{ background: 'rgba(250,204,21,0.1)', color: '#facc15' }}>falta estilo</span>
                       )}
                     </td>

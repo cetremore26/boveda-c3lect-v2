@@ -5,9 +5,21 @@ import type { ItemInventario } from '../api/inventario';
 // distinguir mayúsculas (los espacios internos cuentan); el estilo se guarda y
 // se envía tal como se escribió, recortado.
 
-export const normalizarEstilo = (estilo: string) => estilo.trim().toLowerCase();
+/**
+ * Clave para comparar estilos. "N/A" (llegó de la planilla en perfumes) no es un estilo:
+ * se trata como vacío, igual que el backend, así que el estilo obligatorio lo rechaza.
+ * Tolera `undefined`/`null` (p. ej. el estilo de precios con un backend anterior).
+ */
+export const normalizarEstilo = (estilo: string | null | undefined) => {
+  const clave = (estilo ?? '').trim().toLowerCase();
+  return clave === 'n/a' ? '' : clave;
+};
 
-export const mismoEstilo = (a: string, b: string) => normalizarEstilo(a) === normalizarEstilo(b);
+export const mismoEstilo = (a: string | null | undefined, b: string | null | undefined) =>
+  normalizarEstilo(a) === normalizarEstilo(b);
+
+/** Hay un estilo de verdad (no vacío ni "N/A"). */
+export const estiloValido = (estilo: string | null | undefined) => normalizarEstilo(estilo) !== '';
 
 /** Nombre de producto para comparar nombres (no estilos): también colapsa espacios internos. */
 const normalizarNombre = (nombre: string) => normalizarEstilo(nombre).replace(/\s+/g, ' ');
@@ -18,7 +30,7 @@ function unicos(estilos: string[]): string[] {
   const resultado: string[] = [];
   for (const e of estilos) {
     const clave = normalizarEstilo(e);
-    if (!clave || vistos.has(clave)) continue;
+    if (!clave || vistos.has(clave)) continue; // vacío o "N/A"
     vistos.add(clave);
     resultado.push(e.trim());
   }
@@ -27,7 +39,7 @@ function unicos(estilos: string[]): string[] {
 
 /**
  * Estilos del catálogo para "Marca Modelo" (el nombre del producto es marca + modelo).
- * "N/A" (perfumes importados de la planilla) no es un estilo, igual que en la vista.
+ * "N/A" no es un estilo (lo descarta `unicos` vía normalizarEstilo), igual que en la vista.
  */
 export function estilosDelCatalogo(
   marca: string,
@@ -37,7 +49,7 @@ export function estilosDelCatalogo(
   const nombre = normalizarNombre(`${marca} ${modelo}`);
   return unicos(
     productos
-      .filter((p) => normalizarNombre(p.nombre) === nombre && normalizarEstilo(p.estilo) !== 'n/a')
+      .filter((p) => normalizarNombre(p.nombre) === nombre)
       .map((p) => p.estilo),
   );
 }

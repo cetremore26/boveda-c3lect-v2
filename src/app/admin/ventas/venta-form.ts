@@ -2,7 +2,7 @@ import type { DatosVenta, Venta } from '../../api/ventas';
 import type { ItemInventario } from '../../api/inventario';
 import type { Precio } from '../../api/precios';
 import { hoyLocal } from '../../lib/format';
-import { filasDeModelo, mismoEstilo, modeloDesglosado, normalizarEstilo } from '../estilos';
+import { estiloValido, filasDeModelo, mismoEstilo, modeloDesglosado, normalizarEstilo } from '../estilos';
 
 // Estado, constantes y conversiones del formulario de ventas, sin React.
 
@@ -117,7 +117,7 @@ export function validarEstiloVenta(f: FormState, inventario: ItemInventario[]): 
   if (modeloSinEstilo(f.modelo, inventario)) {
     return `${f.marca} ${f.modelo} tiene stock sin estilo en inventario: corrige su estilo antes de venderlo.`;
   }
-  if (!f.estilo.trim()) {
+  if (!estiloValido(f.estilo)) {
     return `Indica el estilo de ${f.marca} ${f.modelo}.`;
   }
   return null;
@@ -135,8 +135,9 @@ export function precioDeVariante(
   estilo: string,
 ): Precio | undefined {
   const delModelo = precios.filter((p) => p.modelo === modelo && (!p.marca || p.marca === marca));
+  // `p.estilo` puede faltar si responde un backend anterior: cuenta como fila sin estilo.
   return (
-    (estilo.trim() ? delModelo.find((p) => mismoEstilo(p.estilo, estilo)) : undefined) ??
+    (estiloValido(estilo) ? delModelo.find((p) => mismoEstilo(p.estilo, estilo)) : undefined) ??
     delModelo.find((p) => normalizarEstilo(p.estilo) === '')
   );
 }

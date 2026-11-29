@@ -11,7 +11,7 @@ import { useApiQuery } from '../../hooks/useApiQuery';
 import { useMarcaModeloToggle, NUEVA_MARCA, NUEVO_MODELO } from '../../hooks/useMarcaModeloToggle';
 import { useRefetchOnFocus } from '../../hooks/useRefetchOnFocus';
 import {
-  avisoEstiloNuevo, compraAnteriorAlDesglose, opcionesEstiloCompra, opcionesEstiloConActual,
+  avisoEstiloNuevo, compraAnteriorAlDesglose, estiloValido, opcionesEstiloCompra, opcionesEstiloConActual,
   preguntaEstiloExistente, resolverEstiloExistente, textoPreguntaEstiloExistente, unidadesQueSalenAlEditar,
   type PreguntaEstiloExistente,
 } from '../estilos';
@@ -337,6 +337,10 @@ export default function AdminCompras() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError('');
+    if (!estiloValido(form.estilo)) {
+      setFormError('Indica el estilo de la compra.');
+      return;
+    }
     if (!confirmarEstiloNuevo(form)) return;
     setGuardando(true);
     try {
@@ -378,6 +382,10 @@ export default function AdminCompras() {
   const handleEditSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editId) return;
+    if (!editEstiloBloqueado && !estiloValido(editForm.estilo)) {
+      setEditError('Indica el estilo de la compra.');
+      return;
+    }
     if (!confirmarEstiloNuevo(editForm)) return;
     setGuardando(true);
     setEditError('');

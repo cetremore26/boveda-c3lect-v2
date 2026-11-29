@@ -3,6 +3,7 @@ import { useNavigate, useParams, useLocation } from 'react-router';
 import { productsApi, type DatosProducto } from '../../api/products';
 import { inventarioApi } from '../../api/inventario';
 import { avisoSinConexion } from '../productos/conexion-inventario';
+import { estiloValido } from '../estilos';
 import { useApiQuery } from '../../hooks/useApiQuery';
 
 interface ProductoForm {
@@ -163,7 +164,7 @@ export default function AdminProductoForm() {
   function validate() {
     const errs: typeof errores = {};
     if (!form.nombre.trim()) errs.nombre = 'Requerido';
-    if (!form.estilo.trim()) errs.estilo = 'Requerido: inventario, precios y ventas identifican cada variante por su estilo';
+    if (!estiloValido(form.estilo)) errs.estilo = 'Requerido: inventario, precios y ventas identifican cada variante por su estilo';
     if (!isEdit && !form.id.trim()) errs.id = 'Requerido';
     if (!form.precio || isNaN(Number(form.precio)) || Number(form.precio) <= 0)
       errs.precio = 'Precio inválido';

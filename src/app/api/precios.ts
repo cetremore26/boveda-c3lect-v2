@@ -4,8 +4,11 @@ export interface Precio {
   id: string;
   marca: string;
   modelo: string;
-  /** Estilo de la variante; '' = fila de antes de los precios por estilo. */
-  estilo: string;
+  /**
+   * Estilo de la variante; '' = fila de antes de los precios por estilo. Falta si
+   * responde un backend anterior a los precios por estilo.
+   */
+  estilo?: string;
   costoUnitario: number;
   costoAdicional: number;
   costoTotal: number;

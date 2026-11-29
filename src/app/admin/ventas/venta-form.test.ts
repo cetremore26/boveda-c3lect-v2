@@ -74,9 +74,10 @@ const fila = (modelo: string, estilo: string, stock = 1, marca = 'Curren'): Item
 
 describe('validarEstiloVenta', () => {
   const inv = [fila('8365', 'Black Silver'), fila('8365', 'Gold'), fila('9999', '')];
-  it('sin estilo: da el mensaje', () => {
+  it('sin estilo (o "N/A"): da el mensaje', () => {
     const f = { ...formVacio(), marca: 'Curren', modelo: '8365', estilo: '' };
     expect(validarEstiloVenta(f, inv)).toBe('Indica el estilo de Curren 8365.');
+    expect(validarEstiloVenta({ ...f, estilo: 'N/A' }, inv)).toBe('Indica el estilo de Curren 8365.');
   });
   it('con estilo: null', () => {
     const f = { ...formVacio(), marca: 'Curren', modelo: '8365', estilo: 'Gold' };
@@ -111,6 +112,10 @@ describe('precioDeVariante', () => {
   });
   it('sin fila del estilo cae a la fila legada sin estilo', () => {
     expect(precioDeVariante(precios, 'Fossil', 'BQ1420', 'Oro Rosa')?.costoTotal).toBe(488000);
+  });
+  it('un backend anterior sin estilo en precios: la fila cuenta como sin estilo', () => {
+    const viejo = [{ ...precio('BQ1420', '', 488000, 'Fossil'), estilo: undefined }];
+    expect(precioDeVariante(viejo, 'Fossil', 'BQ1420', 'Oro Rosa')?.costoTotal).toBe(488000);
   });
   it('sin estilo elegido ni fila legada: ninguno', () => {
     expect(precioDeVariante(precios, 'Curren', '9094 (Dama)', '')).toBeUndefined();
