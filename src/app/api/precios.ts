@@ -4,6 +4,8 @@ export interface Precio {
   id: string;
   marca: string;
   modelo: string;
+  /** Estilo de la variante; '' = fila de antes de los precios por estilo. */
+  estilo: string;
   costoUnitario: number;
   costoAdicional: number;
   costoTotal: number;
@@ -15,6 +17,8 @@ export interface Precio {
 export interface DatosPrecio {
   marca: string;
   modelo: string;
+  /** Obligatorio: hay una fila de precios por (modelo, estilo). */
+  estilo: string;
   costoUnitario: number;
   /** Si se omite, el backend aplica su valor por defecto. */
   costoAdicional?: number;
@@ -43,7 +47,7 @@ export const preciosApi = {
 
   async actualizar(
     id: string,
-    cambios: Partial<Omit<DatosPrecio, 'marca' | 'modelo'>>,
+    cambios: Partial<Omit<DatosPrecio, 'marca' | 'modelo' | 'estilo'>>,
   ) {
     await api.put(`/precios/${id}`, cambios);
   },

@@ -4,7 +4,7 @@ export interface ItemInventario {
   id: string;
   marca: string | null;
   modelo: string;
-  /** '' = sin estilo (solo accesorios). */
+  /** '' = sin estilo: dato de antes de que todo llevara estilo, a corregir. */
   estilo: string;
   stock: number;
   costoUnitario: number;
@@ -12,7 +12,24 @@ export interface ItemInventario {
   capitalItem: number;
 }
 
+/**
+ * Producto del catálogo sin fila de inventario para su modelo y estilo:
+ * - `no-rastreado`: una venta web no descontaría stock ni registraría la venta;
+ * - `falta-estilo`: el modelo está en inventario pero no ese estilo (el pedido se rechaza).
+ */
+export interface ProductoSinConectar {
+  id: string;
+  motivo: 'no-rastreado' | 'falta-estilo';
+}
+
 export const inventarioApi = {
+  async productosSinConectar(signal?: AbortSignal) {
+    const { data } = await api.get<ProductoSinConectar[]>('/inventario/productos-sin-conectar', {
+      signal,
+    });
+    return data;
+  },
+
   async listar(signal?: AbortSignal) {
     const { data } = await api.get<ItemInventario[]>('/inventario', {
       signal,

@@ -37,7 +37,7 @@ describe('agruparInventario', () => {
     expect(g.map((x) => x.modelo)).toEqual(['B', 'A']);
   });
 
-  it('marca faltaEstilo si un reloj o perfume tiene una fila sin estilo', () => {
+  it('marca faltaEstilo si una fila no tiene estilo, de cualquier categoría', () => {
     expect(agruparInventario([fila('M1', '')])[0].faltaEstilo).toBe(true);
     expect(agruparInventario([fila('P1', ' ', 1, 'Lattafa', 'Perfume')])[0].faltaEstilo).toBe(true);
   });
@@ -46,8 +46,8 @@ describe('agruparInventario', () => {
     expect(agruparInventario([fila('M1', 'Negro'), fila('M1', 'Azul')])[0].faltaEstilo).toBe(false);
   });
 
-  it('un accesorio sin estilo está bien', () => {
-    expect(agruparInventario([fila('Org', '', 1, 'Accesorio', 'Accesorio')])[0].faltaEstilo).toBe(false);
+  it('un accesorio sin estilo también falta corregirlo', () => {
+    expect(agruparInventario([fila('Org', '', 1, 'Accesorio', 'Accesorio')])[0].faltaEstilo).toBe(true);
   });
 
   it('devuelve lista vacía sin filas', () => {
@@ -56,9 +56,10 @@ describe('agruparInventario', () => {
 });
 
 describe('filaSinEstilo', () => {
-  it('solo las filas sin estilo que no son accesorios', () => {
+  it('toda fila sin estilo, de cualquier categoría', () => {
     expect(filaSinEstilo(fila('M1', ''))).toBe(true);
+    expect(filaSinEstilo(fila('M1', ' '))).toBe(true);
     expect(filaSinEstilo(fila('M1', 'Negro'))).toBe(false);
-    expect(filaSinEstilo(fila('Org', '', 1, null, 'Accesorio'))).toBe(false);
+    expect(filaSinEstilo(fila('Org', '', 1, null, 'Accesorio'))).toBe(true);
   });
 });

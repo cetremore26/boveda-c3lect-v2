@@ -52,26 +52,23 @@ export function modeloDesglosado(modelo: string, inventario: ItemInventario[]): 
   return filasDeModelo(modelo, inventario).some((i) => normalizarEstilo(i.estilo) !== '');
 }
 
-/** Los accesorios son lo único que no lleva estilo (igual que el backend). */
-export const esAccesorio = (categoria: string) => categoria === 'Accesorio';
-
 /**
  * Estilos para elegir en una compra: los del inventario del modelo más los del catálogo.
- * Toda compra lleva estilo salvo los accesorios, que nunca lo llevan.
+ * Toda compra lleva estilo, de cualquier categoría (igual que el backend).
  */
 export function opcionesEstiloCompra(
   marca: string,
   modelo: string,
   inventario: ItemInventario[],
   productos: { nombre: string; estilo: string }[],
-  categoria: string,
-): { opciones: string[]; permiteSinEstilo: boolean } {
-  if (esAccesorio(categoria)) return { opciones: [], permiteSinEstilo: true };
+): string[] {
   const filas = filasDeModelo(modelo, inventario);
-  return {
-    opciones: unicos([...filas.map((i) => i.estilo), ...estilosDelCatalogo(marca, modelo, productos)]),
-    permiteSinEstilo: false,
-  };
+  return unicos([...filas.map((i) => i.estilo), ...estilosDelCatalogo(marca, modelo, productos)]);
+}
+
+/** Estilos guardados en el inventario de un modelo (sin vacíos ni repetidos). */
+export function estilosDelInventario(modelo: string, inventario: ItemInventario[]): string[] {
+  return unicos(filasDeModelo(modelo, inventario).map((i) => i.estilo));
 }
 
 export function esEstiloNuevo(estilo: string, conocidos: string[]): boolean {
@@ -85,11 +82,10 @@ export function avisoEstiloNuevo(
   estilo: string,
   inventario: ItemInventario[],
   productos: { nombre: string; estilo: string }[],
-  categoria: string,
 ): string | null {
   const texto = estilo.trim();
-  if (!texto || esAccesorio(categoria)) return null;
-  const { opciones } = opcionesEstiloCompra(marca, modelo, inventario, productos, categoria);
+  if (!texto) return null;
+  const opciones = opcionesEstiloCompra(marca, modelo, inventario, productos);
   if (!esEstiloNuevo(texto, opciones)) return null;
   return `Se creará un borrador nuevo en el catálogo para el estilo "${texto}".`;
 }

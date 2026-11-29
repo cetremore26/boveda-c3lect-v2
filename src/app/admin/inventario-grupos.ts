@@ -1,18 +1,17 @@
 import type { ItemInventario } from '../api/inventario';
-import { esAccesorio, normalizarEstilo } from './estilos';
+import { normalizarEstilo } from './estilos';
 
 export interface GrupoInventario {
   marca: string | null;
   modelo: string;
   filas: ItemInventario[];
   total: number;
-  /** Tiene una fila sin estilo y no es un accesorio: falta corregir su estilo. */
+  /** Tiene una fila sin estilo: falta corregir su estilo. */
   faltaEstilo: boolean;
 }
 
-/** Fila sin estilo de algo que no es accesorio (datos de antes de que todo llevara estilo). */
-export const filaSinEstilo = (fila: ItemInventario) =>
-  normalizarEstilo(fila.estilo) === '' && !esAccesorio(fila.categoria);
+/** Fila sin estilo: dato de antes de que todo llevara estilo, hay que corregirlo. */
+export const filaSinEstilo = (fila: ItemInventario) => normalizarEstilo(fila.estilo) === '';
 
 /**
  * Agrupa las filas del inventario por modelo (sin distinguir mayúsculas), conservando el

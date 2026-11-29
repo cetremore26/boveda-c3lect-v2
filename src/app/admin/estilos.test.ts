@@ -3,8 +3,8 @@ import type { ItemInventario } from '../api/inventario';
 import {
   avisoEstiloNuevo,
   compraAnteriorAlDesglose,
-  esAccesorio,
   esEstiloNuevo,
+  estilosDelInventario,
   estilosDelCatalogo,
   filasDeModelo,
   mismoEstilo,
@@ -86,30 +86,22 @@ describe('filasDeModelo / modeloDesglosado', () => {
 describe('opcionesEstiloCompra', () => {
   it('estilos de las filas más los del catálogo, sin duplicar ni "sin estilo"', () => {
     const inv = [fila('8365', ''), fila('8365', 'silver')];
-    expect(opcionesEstiloCompra('Curren', '8365', inv, productos, 'Reloj')).toEqual({
-      opciones: ['silver', 'Black Gold'],
-      permiteSinEstilo: false,
-    });
+    expect(opcionesEstiloCompra('Curren', '8365', inv, productos)).toEqual(['silver', 'Black Gold']);
   });
-  it('un reloj o perfume nunca permite comprar sin estilo, aunque el modelo tenga uno o ningún estilo', () => {
-    expect(opcionesEstiloCompra('Curren', '9999', [], productos, 'Reloj')).toEqual({
-      opciones: ['Otro'],
-      permiteSinEstilo: false,
-    });
-    expect(opcionesEstiloCompra('Curren', '1234', [], productos, 'Perfume')).toEqual({
-      opciones: [],
-      permiteSinEstilo: false,
-    });
+  it('sin filas: los del catálogo', () => {
+    expect(opcionesEstiloCompra('Curren', '9999', [], productos)).toEqual(['Otro']);
+    expect(opcionesEstiloCompra('Curren', '1234', [], productos)).toEqual([]);
   });
   it('los valores de las opciones son el estilo guardado, recortado y sin colapsar espacios', () => {
     const inv = [fila('8365', ' Black  Silver ')];
-    expect(opcionesEstiloCompra('Curren', '8365', inv, [], 'Reloj').opciones).toEqual(['Black  Silver']);
+    expect(opcionesEstiloCompra('Curren', '8365', inv, [])).toEqual(['Black  Silver']);
   });
-  it('un accesorio no lleva estilo', () => {
-    expect(opcionesEstiloCompra('Curren', '8365', [fila('8365', 'Silver')], productos, 'Accesorio')).toEqual({
-      opciones: [],
-      permiteSinEstilo: true,
-    });
+});
+
+describe('estilosDelInventario', () => {
+  it('estilos guardados del modelo, sin vacíos ni repetidos', () => {
+    const inv = [fila('8365', ''), fila('8365', 'Silver'), fila('8365', 'silver '), fila('9999', 'Otro')];
+    expect(estilosDelInventario('8365', inv)).toEqual(['Silver']);
   });
 });
 
@@ -123,19 +115,16 @@ describe('esEstiloNuevo', () => {
 describe('avisoEstiloNuevo', () => {
   const inv = [fila('8365', 'Silver')];
   it('estilo conocido o vacío: sin aviso', () => {
-    expect(avisoEstiloNuevo('Curren', '8365', ' silver', inv, productos, 'Reloj')).toBeNull();
-    expect(avisoEstiloNuevo('Curren', '8365', '', inv, productos, 'Reloj')).toBeNull();
+    expect(avisoEstiloNuevo('Curren', '8365', ' silver', inv, productos)).toBeNull();
+    expect(avisoEstiloNuevo('Curren', '8365', '', inv, productos)).toBeNull();
   });
   it('estilo nuevo: avisa con el texto del estilo', () => {
-    expect(avisoEstiloNuevo('Curren', '8365', 'Rojo ', inv, productos, 'Reloj')).toBe(
+    expect(avisoEstiloNuevo('Curren', '8365', 'Rojo ', inv, productos)).toBe(
       'Se creará un borrador nuevo en el catálogo para el estilo "Rojo".',
     );
   });
-  it('un accesorio nunca avisa', () => {
-    expect(avisoEstiloNuevo('Curren', '8365', 'Rojo', inv, productos, 'Accesorio')).toBeNull();
-  });
   it('conserva los espacios internos del estilo escrito', () => {
-    expect(avisoEstiloNuevo('Curren', '8365', ' Rojo  Vivo ', inv, productos, 'Reloj')).toBe(
+    expect(avisoEstiloNuevo('Curren', '8365', ' Rojo  Vivo ', inv, productos)).toBe(
       'Se creará un borrador nuevo en el catálogo para el estilo "Rojo  Vivo".',
     );
   });
@@ -222,13 +211,5 @@ describe('opcionesEstiloConActual', () => {
   });
   it('variante de mayúsculas: agrega el valor actual primero', () => {
     expect(opcionesEstiloConActual(['Silver'], 'silver')).toEqual(['silver', 'Silver']);
-  });
-});
-
-describe('esAccesorio', () => {
-  it('solo la categoría Accesorio', () => {
-    expect(esAccesorio('Accesorio')).toBe(true);
-    expect(esAccesorio('Reloj')).toBe(false);
-    expect(esAccesorio('Perfume')).toBe(false);
   });
 });

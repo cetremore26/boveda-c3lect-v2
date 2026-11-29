@@ -1,8 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
+import type { Precio } from '../../api/precios';
 import type { ItemInventario } from '../../api/inventario';
 import {
   recalcEstado, datosDesdeForm, formVacio, puedeEliminarVenta,
-  validarEstiloVenta, opcionesModeloVenta, opcionesEstiloVenta, modeloSinEstilo,
+  validarEstiloVenta, opcionesModeloVenta, opcionesEstiloVenta, modeloSinEstilo, precioDeVariante,
 } from './venta-form';
 
 const base = { ...formVacio(), precioVenta: '100000' };
@@ -73,25 +74,47 @@ const fila = (modelo: string, estilo: string, stock = 1, marca = 'Curren'): Item
 
 describe('validarEstiloVenta', () => {
   const inv = [fila('8365', 'Black Silver'), fila('8365', 'Gold'), fila('9999', '')];
-  it('modelo desglosado sin estilo: da el mensaje', () => {
+  it('sin estilo: da el mensaje', () => {
     const f = { ...formVacio(), marca: 'Curren', modelo: '8365', estilo: '' };
     expect(validarEstiloVenta(f, inv)).toBe('Indica el estilo de Curren 8365.');
   });
-  it('modelo desglosado con estilo: null', () => {
+  it('con estilo: null', () => {
     const f = { ...formVacio(), marca: 'Curren', modelo: '8365', estilo: 'Gold' };
     expect(validarEstiloVenta(f, inv)).toBeNull();
   });
-  it('modelo sin estilo (accesorio) sin estilo: null', () => {
-    const f = { ...formVacio(), marca: 'Curren', modelo: '9999', estilo: '' };
-    expect(validarEstiloVenta(f, inv)).toBeNull();
+  it('un modelo fuera del inventario también exige estilo', () => {
+    const f = { ...formVacio(), marca: 'Curren', modelo: '0000', estilo: ' ' };
+    expect(validarEstiloVenta(f, inv)).toBe('Indica el estilo de Curren 0000.');
   });
-  it('modelo sin estilo (accesorio) con estilo: da el mensaje', () => {
-    const f = { ...formVacio(), marca: 'Curren', modelo: '9999', estilo: 'N/A' };
-    expect(validarEstiloVenta(f, inv)).toBe('Curren 9999 no lleva estilo: deja el estilo vacío.');
+  it('un modelo con stock sin estilo (dato legado) no se puede vender', () => {
+    const f = { ...formVacio(), marca: 'Curren', modelo: '9999', estilo: 'Negro' };
+    expect(validarEstiloVenta(f, inv)).toBe(
+      'Curren 9999 tiene stock sin estilo en inventario: corrige su estilo antes de venderlo.',
+    );
   });
-  it('modelo fuera del inventario: el estilo es libre', () => {
-    const f = { ...formVacio(), marca: 'Curren', modelo: '0000', estilo: 'Rojo' };
-    expect(validarEstiloVenta(f, inv)).toBeNull();
+});
+
+describe('precioDeVariante', () => {
+  const precio = (modelo: string, estilo: string, costoTotal: number, marca = 'Curren'): Precio => ({
+    id: `${modelo}-${estilo}`, marca, modelo, estilo, costoUnitario: 0, costoAdicional: 0,
+    costoTotal, precioPublico: null, precioCierre: null, gananciaMinima: null,
+  });
+  const precios = [
+    precio('9094 (Dama)', 'Silver', 70028),
+    precio('9094 (Dama)', 'Silver Green', 80028),
+    precio('BQ1420', '', 488000, 'Fossil'),
+    precio('9094 (Dama)', 'Silver', 1, 'Otra'),
+  ];
+  it('elige la fila del estilo, sin distinguir mayúsculas, de la misma marca', () => {
+    expect(precioDeVariante(precios, 'Curren', '9094 (Dama)', 'silver green ')?.costoTotal).toBe(80028);
+    expect(precioDeVariante(precios, 'Curren', '9094 (Dama)', 'Silver')?.costoTotal).toBe(70028);
+  });
+  it('sin fila del estilo cae a la fila legada sin estilo', () => {
+    expect(precioDeVariante(precios, 'Fossil', 'BQ1420', 'Oro Rosa')?.costoTotal).toBe(488000);
+  });
+  it('sin estilo elegido ni fila legada: ninguno', () => {
+    expect(precioDeVariante(precios, 'Curren', '9094 (Dama)', '')).toBeUndefined();
+    expect(precioDeVariante(precios, 'Curren', '9094 (Dama)', 'Rojo')).toBeUndefined();
   });
 });
 

@@ -8,10 +8,13 @@ import { formatPrecio as COP } from '../../lib/format';
 import { useApiQuery } from '../../hooks/useApiQuery';
 import { useRefetchOnFocus } from '../../hooks/useRefetchOnFocus';
 import { useMarcaModeloToggle, NUEVA_MARCA, NUEVO_MODELO } from '../../hooks/useMarcaModeloToggle';
+import { estilosDelInventario } from '../estilos';
+
+const NUEVO_ESTILO = '__nuevo_estilo__';
 
 
 const EMPTY_FORM = {
-  marca: '', modelo: '', costoUnitario: '', costoAdicional: '',
+  marca: '', modelo: '', estilo: '', costoUnitario: '', costoAdicional: '',
   precioPublico: '', precioCierre: '',
 };
 
@@ -64,24 +67,41 @@ export default function AdminPrecios() {
   const { modoMarcaNueva, setModoMarcaNueva, modoModeloNuevo, setModoModeloNuevo } =
     useMarcaModeloToggle(form.marca, form.modelo, marcas, modelosDisponibles);
 
+  // Una fila de precios por (modelo, estilo): se elige un estilo del inventario o se escribe.
+  const estilosDisponibles = estilosDelInventario(form.modelo, inventarioItems);
+  const [modoEstiloNuevo, setModoEstiloNuevo] = useState(false);
+  const escribirEstilo = modoEstiloNuevo || estilosDisponibles.length === 0;
+
+  function handleEstiloChange(value: string) {
+    if (value === NUEVO_ESTILO) {
+      setModoEstiloNuevo(true);
+      setForm(f => ({ ...f, estilo: '' }));
+    } else {
+      setForm(f => ({ ...f, estilo: value }));
+    }
+  }
+
   function handleMarcaChange(value: string) {
     if (value === NUEVA_MARCA) {
       setModoMarcaNueva(true);
       setModoModeloNuevo(true);
-      setForm(f => ({ ...f, marca: '', modelo: '' }));
+      setModoEstiloNuevo(false);
+      setForm(f => ({ ...f, marca: '', modelo: '', estilo: '' }));
     } else {
       setModoMarcaNueva(false);
       setModoModeloNuevo(false);
-      setForm(f => ({ ...f, marca: value, modelo: '' }));
+      setModoEstiloNuevo(false);
+      setForm(f => ({ ...f, marca: value, modelo: '', estilo: '' }));
     }
   }
 
   function handleModeloChange(value: string) {
+    setModoEstiloNuevo(false);
     if (value === NUEVO_MODELO) {
       setModoModeloNuevo(true);
-      setForm(f => ({ ...f, modelo: '' }));
+      setForm(f => ({ ...f, modelo: '', estilo: '' }));
     } else {
-      setForm(f => ({ ...f, modelo: value }));
+      setForm(f => ({ ...f, modelo: value, estilo: '' }));
     }
   }
 
@@ -95,6 +115,7 @@ export default function AdminPrecios() {
       await preciosApi.crear({
         marca: form.marca,
         modelo: form.modelo,
+        estilo: form.estilo.trim(),
         costoUnitario: Number(form.costoUnitario),
         costoAdicional: form.costoAdicional ? Number(form.costoAdicional) : undefined,
         precioPublico: form.precioPublico ? Number(form.precioPublico) : undefined,
@@ -104,6 +125,7 @@ export default function AdminPrecios() {
       setForm({ ...EMPTY_FORM, costoAdicional: costoAdicionalPorDefecto });
       setModoMarcaNueva(false);
       setModoModeloNuevo(false);
+      setModoEstiloNuevo(false);
       preciosQuery.refetch();
     } catch (err) {
       setFormError(mensajeDeError(err, 'Error al guardar'));
@@ -146,7 +168,7 @@ export default function AdminPrecios() {
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-2xl font-semibold text-white mb-1">Cálculo de Precios</h1>
-          <p className="text-sm text-white/40">{items.length} productos</p>
+          <p className="text-sm text-white/40">{items.length} variantes (modelo y estilo)</p>
         </div>
         <div className="flex gap-2">
         <button onClick={() => setShowForm(!showForm)}
@@ -161,7 +183,7 @@ export default function AdminPrecios() {
       {showForm && (
         <form onSubmit={handleSubmit} className="rounded-lg border p-5 mb-5" style={{ background: '#161616', borderColor: 'rgba(201,168,76,0.2)' }}>
           <h2 className="text-sm font-medium text-[#C9A84C] mb-4">Agregar producto a tabla de precios</h2>
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mb-3">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3">
             <div><label className="text-xs text-white/40 mb-1 block">Marca *</label>
               {modoMarcaNueva ? (
                 <div className="flex gap-2">
@@ -198,6 +220,24 @@ export default function AdminPrecios() {
                 </select>
               )}
             </div>
+            <div><label className="text-xs text-white/40 mb-1 block">Estilo *</label>
+              {escribirEstilo ? (
+                <div className="flex gap-2">
+                  <input type="text" required placeholder="Silver Green..." value={form.estilo} onChange={e => setForm(f => ({...f, estilo: e.target.value}))} className={inp} />
+                  {estilosDisponibles.length > 0 && (
+                    <button type="button" onClick={() => { setModoEstiloNuevo(false); setForm(f => ({...f, estilo: ''})); }} className="text-xs text-white/40 hover:text-white whitespace-nowrap px-2">
+                      Elegir existente
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <select required value={form.estilo} onChange={e => handleEstiloChange(e.target.value)} className={inp + ' cursor-pointer'}>
+                  <option value="">Seleccionar estilo…</option>
+                  {estilosDisponibles.map(e => <option key={e} value={e}>{e}</option>)}
+                  <option value={NUEVO_ESTILO}>+ Nuevo estilo</option>
+                </select>
+              )}
+            </div>
           </div>
           <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-4">
             <div><label className="text-xs text-white/40 mb-1 block">Costo Unitario *</label><input type="number" required min="0" placeholder="80000" value={form.costoUnitario} onChange={e => setForm(f => ({...f, costoUnitario: e.target.value}))} className={inp} /></div>
@@ -230,7 +270,7 @@ export default function AdminPrecios() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b" style={{ borderColor: 'rgba(255,255,255,0.08)' }}>
-                {['Marca','Modelo','Costo U.','Costo Adicional','Costo Total','Precio Público','Precio Cierre','Gan. Mínima',''].map(h => (
+                {['Marca','Modelo','Estilo','Costo U.','Costo Adicional','Costo Total','Precio Público','Precio Cierre','Gan. Mínima',''].map(h => (
                   <th key={h} className="text-left px-4 py-3 text-xs text-white/40 uppercase tracking-wider font-medium whitespace-nowrap">{h}</th>
                 ))}
               </tr>
@@ -244,6 +284,12 @@ export default function AdminPrecios() {
                   <tr key={p.id} className="hover:bg-white/5 transition-colors">
                     <td className="px-4 py-3 text-white/60 whitespace-nowrap">{p.marca}</td>
                     <td className="px-4 py-3 text-white max-w-[180px] truncate">{p.modelo}</td>
+                    <td className="px-4 py-3 text-white/70 whitespace-nowrap">
+                      {p.estilo || '—'}
+                      {!p.estilo.trim() && (
+                        <span className="ml-2 text-xs px-2 py-0.5 rounded-full" style={{ background: 'rgba(250,204,21,0.1)', color: '#facc15' }}>falta estilo</span>
+                      )}
+                    </td>
                     {isEditing ? (
                       <>
                         <td className="px-4 py-2"><input type="number" value={editForm.costoUnitario} onChange={e => setEditForm(f => ({...f, costoUnitario: e.target.value}))} className="bg-black border border-white/20 rounded px-2 py-1 text-sm text-white w-24" /></td>
