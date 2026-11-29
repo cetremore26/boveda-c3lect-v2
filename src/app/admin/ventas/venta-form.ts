@@ -102,10 +102,23 @@ export function puedeEliminarVenta(v: Pick<Venta, 'orderId'>): boolean {
 
 const etiquetaStock = (stock: number) => `${stock} ud${stock !== 1 ? 's' : ''}`;
 
-// Si el modelo tiene el stock repartido por estilo, la venta debe indicar cuál.
+/**
+ * Modelo en inventario que no lleva estilo (un accesorio): todas sus filas van sin estilo.
+ * Su venta tampoco lleva estilo, o el recálculo no la podría contar.
+ */
+export function modeloSinEstilo(modelo: string, inventario: ItemInventario[]): boolean {
+  const filas = filasDeModelo(modelo, inventario);
+  return filas.length > 0 && !modeloDesglosado(modelo, inventario);
+}
+
+// Si el modelo tiene el stock repartido por estilo, la venta debe indicar cuál; si no
+// lleva estilo (accesorio), la venta tampoco.
 export function validarEstiloVenta(f: FormState, inventario: ItemInventario[]): string | null {
   if (modeloDesglosado(f.modelo, inventario) && !f.estilo.trim()) {
     return `Indica el estilo de ${f.marca} ${f.modelo}.`;
+  }
+  if (modeloSinEstilo(f.modelo, inventario) && f.estilo.trim()) {
+    return `${f.marca} ${f.modelo} no lleva estilo: deja el estilo vacío.`;
   }
   return null;
 }

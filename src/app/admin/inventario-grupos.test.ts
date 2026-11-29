@@ -1,58 +1,64 @@
 import { describe, expect, it } from 'vitest';
 import type { ItemInventario } from '../api/inventario';
-import { agruparInventario } from './inventario-grupos';
+import { agruparInventario, filaSinEstilo } from './inventario-grupos';
 
-const fila = (modelo: string, estilo: string, stock = 1, marca: string | null = 'Curren'): ItemInventario => ({
+const fila = (
+  modelo: string,
+  estilo: string,
+  stock = 1,
+  marca: string | null = 'Curren',
+  categoria = 'Reloj',
+): ItemInventario => ({
   id: `${modelo}-${estilo}`,
   marca,
   modelo,
   estilo,
   stock,
   costoUnitario: 10,
-  categoria: 'Reloj',
+  categoria,
   capitalItem: stock * 10,
 });
 
 describe('agruparInventario', () => {
   it('agrupa por modelo sin distinguir mayúsculas y suma el stock', () => {
-    const g = agruparInventario([fila('M1', 'Negro', 2), fila('m1', 'Azul', 3)], []);
+    const g = agruparInventario([fila('M1', 'Negro', 2), fila('m1', 'Azul', 3)]);
     expect(g).toHaveLength(1);
     expect(g[0].total).toBe(5);
     expect(g[0].filas).toHaveLength(2);
   });
 
   it('ordena la fila sin estilo primero y luego los estilos alfabéticamente', () => {
-    const g = agruparInventario([fila('M1', 'Negro'), fila('M1', 'Azul'), fila('M1', '')], []);
+    const g = agruparInventario([fila('M1', 'Negro'), fila('M1', 'Azul'), fila('M1', '')]);
     expect(g[0].filas.map((f) => f.estilo)).toEqual(['', 'Azul', 'Negro']);
   });
 
   it('conserva el orden de aparición de los modelos', () => {
-    const g = agruparInventario([fila('B', ''), fila('A', ''), fila('B', 'X')], []);
+    const g = agruparInventario([fila('B', ''), fila('A', ''), fila('B', 'X')]);
     expect(g.map((x) => x.modelo)).toEqual(['B', 'A']);
   });
 
-  it('marca sinDesglosar si hay fila vacía y el catálogo tiene más de un estilo', () => {
-    const productos = [
-      { nombre: 'Curren M1', estilo: 'Negro' },
-      { nombre: 'Curren M1', estilo: 'Azul' },
-    ];
-    expect(agruparInventario([fila('M1', '')], productos)[0].sinDesglosar).toBe(true);
+  it('marca faltaEstilo si un reloj o perfume tiene una fila sin estilo', () => {
+    expect(agruparInventario([fila('M1', '')])[0].faltaEstilo).toBe(true);
+    expect(agruparInventario([fila('P1', ' ', 1, 'Lattafa', 'Perfume')])[0].faltaEstilo).toBe(true);
   });
 
-  it('no marca sinDesglosar con un solo estilo en el catálogo', () => {
-    const productos = [{ nombre: 'Curren M1', estilo: 'Negro' }];
-    expect(agruparInventario([fila('M1', '')], productos)[0].sinDesglosar).toBe(false);
+  it('no marca faltaEstilo si todas las filas tienen estilo', () => {
+    expect(agruparInventario([fila('M1', 'Negro'), fila('M1', 'Azul')])[0].faltaEstilo).toBe(false);
   });
 
-  it('no marca sinDesglosar si el modelo ya no tiene fila vacía', () => {
-    const productos = [
-      { nombre: 'Curren M1', estilo: 'Negro' },
-      { nombre: 'Curren M1', estilo: 'Azul' },
-    ];
-    expect(agruparInventario([fila('M1', 'Negro'), fila('M1', 'Azul')], productos)[0].sinDesglosar).toBe(false);
+  it('un accesorio sin estilo está bien', () => {
+    expect(agruparInventario([fila('Org', '', 1, 'Accesorio', 'Accesorio')])[0].faltaEstilo).toBe(false);
   });
 
   it('devuelve lista vacía sin filas', () => {
-    expect(agruparInventario([], [])).toEqual([]);
+    expect(agruparInventario([])).toEqual([]);
+  });
+});
+
+describe('filaSinEstilo', () => {
+  it('solo las filas sin estilo que no son accesorios', () => {
+    expect(filaSinEstilo(fila('M1', ''))).toBe(true);
+    expect(filaSinEstilo(fila('M1', 'Negro'))).toBe(false);
+    expect(filaSinEstilo(fila('Org', '', 1, null, 'Accesorio'))).toBe(false);
   });
 });

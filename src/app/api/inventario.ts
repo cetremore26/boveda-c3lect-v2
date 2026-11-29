@@ -4,7 +4,7 @@ export interface ItemInventario {
   id: string;
   marca: string | null;
   modelo: string;
-  /** '' = sin estilo. */
+  /** '' = sin estilo (solo accesorios). */
   estilo: string;
   stock: number;
   costoUnitario: number;
@@ -20,13 +20,13 @@ export const inventarioApi = {
     return data;
   },
 
-  /** Recalcula el inventario completo desde compras y ventas históricas. */
+  /**
+   * Recalcula el stock de cada variante (modelo, estilo) desde compras y ventas
+   * históricas. `seeded`: variantes que quedaron; `modelos`: modelos con compras.
+   * Si el histórico no cuadra, el backend responde 400 con la lista de problemas.
+   */
   async recalcular() {
-    const { data } = await api.post<{
-      seeded: number;
-      modelos: string[];
-      omitidos: string[];
-    }>(
+    const { data } = await api.post<{ seeded: number; modelos: string[] }>(
       '/inventario/seed',
     );
     return data;

@@ -11,7 +11,7 @@ import { useApiQuery } from '../../hooks/useApiQuery';
 import { useMarcaModeloToggle, NUEVA_MARCA, NUEVO_MODELO } from '../../hooks/useMarcaModeloToggle';
 import { useRefetchOnFocus } from '../../hooks/useRefetchOnFocus';
 import {
-  avisoEstiloNuevo, compraAnteriorAlDesglose, filasDeModelo, opcionesEstiloCompra, opcionesEstiloConActual,
+  avisoEstiloNuevo, compraAnteriorAlDesglose, esAccesorio, opcionesEstiloCompra, opcionesEstiloConActual,
   preguntaEstiloExistente, resolverEstiloExistente, textoPreguntaEstiloExistente, unidadesQueSalenAlEditar,
   type PreguntaEstiloExistente,
 } from '../estilos';
@@ -51,15 +51,25 @@ function CompraForm({ title, f, setF, costoPreview, onSubmit, onCancel, error, s
   const { modoMarcaNueva, setModoMarcaNueva, modoModeloNuevo, setModoModeloNuevo } =
     useMarcaModeloToggle(f.marca, f.modelo, marcas, modelosDisponibles);
 
-  const { opciones: estilosOpciones, permiteSinEstilo } =
-    opcionesEstiloCompra(f.marca, f.modelo, inventario, productos);
+  // Todo lleva estilo salvo los accesorios, que nunca lo llevan.
+  const accesorio = esAccesorio(f.categoria);
+  const { opciones: estilosOpciones } =
+    opcionesEstiloCompra(f.marca, f.modelo, inventario, productos, f.categoria);
   // Al editar, una compra con un estilo que ya no está en las opciones se muestra como texto.
   const [modoEstiloNuevo, setModoEstiloNuevo] = useState(
     () => !!f.estilo && !estilosOpciones.some(o => o.toLowerCase() === f.estilo.trim().toLowerCase()),
   );
-  const soloSinEstilo =
-    estilosOpciones.length === 0 && permiteSinEstilo && filasDeModelo(f.modelo, inventario).length > 0;
   const estilosMostrados = opcionesEstiloConActual(estilosOpciones, f.estilo);
+
+  function handleCategoriaChange(value: string) {
+    if (esAccesorio(value)) {
+      setModoEstiloNuevo(false);
+      setModoExistenteNuevo(false);
+      setF(p => ({ ...p, categoria: value, estilo: '', estiloExistente: '' }));
+    } else {
+      setF(p => ({ ...p, categoria: value }));
+    }
+  }
 
   function handleEstiloChange(value: string) {
     if (value === NUEVO_ESTILO) {
@@ -149,8 +159,15 @@ function CompraForm({ title, f, setF, costoPreview, onSubmit, onCancel, error, s
             </select>
           )}
         </div>
-        <div><label className="text-xs text-white/40 mb-1 block">Estilo{permiteSinEstilo || estiloBloqueado ? '' : ' *'}</label>
-          {estiloBloqueado ? (
+        <div><label className="text-xs text-white/40 mb-1 block">Estilo{accesorio || estiloBloqueado ? '' : ' *'}</label>
+          {accesorio ? (
+            <div>
+              <select disabled value="" className={inp + ' opacity-60 cursor-not-allowed'}>
+                <option value="">Sin estilo</option>
+              </select>
+              <p className="text-[11px] text-white/40 mt-1">Los accesorios no llevan estilo.</p>
+            </div>
+          ) : estiloBloqueado ? (
             <div>
               <select disabled value="" className={inp + ' opacity-60 cursor-not-allowed'}>
                 <option value="">Sin estilo (anterior al desglose)</option>
@@ -160,18 +177,17 @@ function CompraForm({ title, f, setF, costoPreview, onSubmit, onCancel, error, s
           ) : modoEstiloNuevo ? (
             <div>
               <div className="flex gap-2">
-                <input type="text" required={!permiteSinEstilo} placeholder="Black Silver..." value={f.estilo} onChange={e => setF(p => ({ ...p, estilo: e.target.value }))} className={inp} />
-                <button type="button" onClick={() => { setModoEstiloNuevo(false); setF(p => ({ ...p, estilo: '' })); }} className="text-xs text-white/40 hover:text-white whitespace-nowrap px-2">
-                  Elegir existente
-                </button>
+                <input type="text" required placeholder="Black Silver..." value={f.estilo} onChange={e => setF(p => ({ ...p, estilo: e.target.value }))} className={inp} />
+                {estilosOpciones.length > 0 && (
+                  <button type="button" onClick={() => { setModoEstiloNuevo(false); setF(p => ({ ...p, estilo: '' })); }} className="text-xs text-white/40 hover:text-white whitespace-nowrap px-2">
+                    Elegir existente
+                  </button>
+                )}
               </div>
-              {soloSinEstilo && (
-                <p className="text-[11px] text-white/40 mt-1">Solo si es un estilo distinto al que ya tienes en inventario.</p>
-              )}
             </div>
           ) : (
-            <select required={!permiteSinEstilo} value={f.estilo} onChange={e => handleEstiloChange(e.target.value)} className={sel}>
-              {permiteSinEstilo ? <option value="">Sin estilo</option> : <option value="">Seleccionar estilo…</option>}
+            <select required value={f.estilo} onChange={e => handleEstiloChange(e.target.value)} className={sel}>
+              <option value="">Seleccionar estilo…</option>
               {estilosMostrados.map(o => <option key={o} value={o}>{o}</option>)}
               <option value={NUEVO_ESTILO}>+ Nuevo estilo</option>
             </select>
@@ -180,7 +196,7 @@ function CompraForm({ title, f, setF, costoPreview, onSubmit, onCancel, error, s
         <div><label className="text-xs text-white/40 mb-1 block">Cantidad *</label>
           <input type="number" required min="1" value={f.cantidad} onChange={e => setF(p => ({ ...p, cantidad: e.target.value }))} className={inp} /></div>
         <div><label className="text-xs text-white/40 mb-1 block">Categoría *</label>
-          <select required value={f.categoria} onChange={e => setF(p => ({ ...p, categoria: e.target.value }))} className={sel}>
+          <select required value={f.categoria} onChange={e => handleCategoriaChange(e.target.value)} className={sel}>
             {CATEGORIAS.map(c => <option key={c} value={c}>{c}</option>)}
           </select>
         </div>
@@ -305,7 +321,7 @@ export default function AdminCompras() {
 
   // Antes de guardar, avisa si la compra crea un estilo nuevo (borrador en el catálogo).
   const confirmarEstiloNuevo = (f: FormState) => {
-    const aviso = avisoEstiloNuevo(f.marca, f.modelo, f.estilo, inventarioItems, productos);
+    const aviso = avisoEstiloNuevo(f.marca, f.modelo, f.estilo, inventarioItems, productos, f.categoria);
     return !aviso || window.confirm(aviso);
   };
 

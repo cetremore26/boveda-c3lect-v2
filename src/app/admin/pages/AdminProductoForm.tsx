@@ -263,7 +263,14 @@ export default function AdminProductoForm() {
               <Field label="Nombre" id="nombre" value={form.nombre} onChange={set('nombre')} required />
               {errores.nombre && <p className="text-xs text-red-400 mt-1">{errores.nombre}</p>}
             </div>
-            <Field label="Estilo / variante" id="estilo" value={form.estilo} onChange={set('estilo')} />
+            <div>
+              <Field label="Estilo / variante" id="estilo" value={form.estilo} onChange={set('estilo')} />
+              {isEdit && (
+                <p className="text-[11px] text-white/40 mt-1">
+                  Cambiar el estilo lo renombra también en inventario, compras y ventas.
+                </p>
+              )}
+            </div>
           </div>
 
           <div>

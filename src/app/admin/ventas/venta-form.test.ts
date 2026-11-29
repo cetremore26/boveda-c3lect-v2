@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import type { ItemInventario } from '../../api/inventario';
 import {
   recalcEstado, datosDesdeForm, formVacio, puedeEliminarVenta,
-  validarEstiloVenta, opcionesModeloVenta, opcionesEstiloVenta,
+  validarEstiloVenta, opcionesModeloVenta, opcionesEstiloVenta, modeloSinEstilo,
 } from './venta-form';
 
 const base = { ...formVacio(), precioVenta: '100000' };
@@ -81,9 +81,27 @@ describe('validarEstiloVenta', () => {
     const f = { ...formVacio(), marca: 'Curren', modelo: '8365', estilo: 'Gold' };
     expect(validarEstiloVenta(f, inv)).toBeNull();
   });
-  it('modelo sin desglosar sin estilo: null', () => {
+  it('modelo sin estilo (accesorio) sin estilo: null', () => {
     const f = { ...formVacio(), marca: 'Curren', modelo: '9999', estilo: '' };
     expect(validarEstiloVenta(f, inv)).toBeNull();
+  });
+  it('modelo sin estilo (accesorio) con estilo: da el mensaje', () => {
+    const f = { ...formVacio(), marca: 'Curren', modelo: '9999', estilo: 'N/A' };
+    expect(validarEstiloVenta(f, inv)).toBe('Curren 9999 no lleva estilo: deja el estilo vacío.');
+  });
+  it('modelo fuera del inventario: el estilo es libre', () => {
+    const f = { ...formVacio(), marca: 'Curren', modelo: '0000', estilo: 'Rojo' };
+    expect(validarEstiloVenta(f, inv)).toBeNull();
+  });
+});
+
+describe('modeloSinEstilo', () => {
+  it('solo un modelo rastreado con todas sus filas sin estilo', () => {
+    const inv = [fila('8365', 'Gold'), fila('9999', ''), fila('7777', ' ')];
+    expect(modeloSinEstilo('9999', inv)).toBe(true);
+    expect(modeloSinEstilo('7777', inv)).toBe(true);
+    expect(modeloSinEstilo('8365', inv)).toBe(false);
+    expect(modeloSinEstilo('0000', inv)).toBe(false);
   });
 });
 

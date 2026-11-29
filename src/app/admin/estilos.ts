@@ -52,22 +52,24 @@ export function modeloDesglosado(modelo: string, inventario: ItemInventario[]): 
   return filasDeModelo(modelo, inventario).some((i) => normalizarEstilo(i.estilo) !== '');
 }
 
+/** Los accesorios son lo único que no lleva estilo (igual que el backend). */
+export const esAccesorio = (categoria: string) => categoria === 'Accesorio';
+
+/**
+ * Estilos para elegir en una compra: los del inventario del modelo más los del catálogo.
+ * Toda compra lleva estilo salvo los accesorios, que nunca lo llevan.
+ */
 export function opcionesEstiloCompra(
   marca: string,
   modelo: string,
   inventario: ItemInventario[],
   productos: { nombre: string; estilo: string }[],
+  categoria: string,
 ): { opciones: string[]; permiteSinEstilo: boolean } {
+  if (esAccesorio(categoria)) return { opciones: [], permiteSinEstilo: true };
   const filas = filasDeModelo(modelo, inventario);
-  const catalogo = estilosDelCatalogo(marca, modelo, productos);
-  if (filas.length === 0) {
-    return { opciones: catalogo, permiteSinEstilo: catalogo.length <= 1 };
-  }
-  if (!modeloDesglosado(modelo, inventario)) {
-    return { opciones: [], permiteSinEstilo: true };
-  }
   return {
-    opciones: unicos([...filas.map((i) => i.estilo), ...catalogo]),
+    opciones: unicos([...filas.map((i) => i.estilo), ...estilosDelCatalogo(marca, modelo, productos)]),
     permiteSinEstilo: false,
   };
 }
@@ -83,10 +85,11 @@ export function avisoEstiloNuevo(
   estilo: string,
   inventario: ItemInventario[],
   productos: { nombre: string; estilo: string }[],
+  categoria: string,
 ): string | null {
   const texto = estilo.trim();
-  if (!texto) return null;
-  const { opciones } = opcionesEstiloCompra(marca, modelo, inventario, productos);
+  if (!texto || esAccesorio(categoria)) return null;
+  const { opciones } = opcionesEstiloCompra(marca, modelo, inventario, productos, categoria);
   if (!esEstiloNuevo(texto, opciones)) return null;
   return `Se creará un borrador nuevo en el catálogo para el estilo "${texto}".`;
 }
@@ -112,10 +115,9 @@ export interface PreguntaEstiloExistente {
 }
 
 /**
- * Si la compra trae un estilo y el modelo tiene unidades sin estilo, hay que decir de qué
- * estilo son esas unidades (`estiloExistente`): el backend no deja un modelo con stock sin
- * estilo y stock por estilo a la vez. Sin estilo en la compra no se pregunta nada, así un
- * modelo de un solo estilo sigue igual. `unidadesQueSalen`: al editar una compra sin estilo
+ * Si la compra trae un estilo y el modelo tiene unidades sin estilo (datos de antes de que
+ * todo llevara estilo), hay que decir de qué estilo son esas unidades (`estiloExistente`):
+ * el backend no deja un modelo con stock sin estilo y stock por estilo a la vez. `unidadesQueSalen`: al editar una compra sin estilo
  * del mismo modelo, sus unidades salen de esa fila antes de entrar en la del estilo.
  */
 export function preguntaEstiloExistente(

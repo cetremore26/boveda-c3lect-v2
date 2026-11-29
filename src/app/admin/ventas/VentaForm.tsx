@@ -4,7 +4,7 @@ import type { ProductoAdmin } from '../../api/products';
 import { useMarcaModeloToggle, NUEVA_MARCA, NUEVO_MODELO } from '../../hooks/useMarcaModeloToggle';
 import { estilosDelCatalogo, modeloDesglosado } from '../estilos';
 import {
-  ESTADOS, FUENTES, opcionesEstiloVenta, opcionesModeloVenta, recalcEstado, type FormState,
+  ESTADOS, FUENTES, modeloSinEstilo, opcionesEstiloVenta, opcionesModeloVenta, recalcEstado, type FormState,
 } from './venta-form';
 
 // Estilos definidos a nivel de módulo para que VentaForm no los pierda en cada render
@@ -27,9 +27,12 @@ export function VentaForm({ title, f, setF, onSubmit, onCancel, error, saving, s
   function onModeloChange(marca: string, modelo: string) {
     const precio = precios?.find(p => p.modelo === modelo && (!p.marca || p.marca === marca));
     const estilos = estilosDelCatalogo(marca, modelo, productos ?? []);
-    // Modelo desglosado: los estilos son los de su inventario; si no, los del catálogo.
+    // Modelo con estilos en inventario: los de su inventario; accesorio: sin estilo;
+    // fuera del inventario: los del catálogo.
     const conStock = opcionesEstiloVenta(modelo, inventario ?? []).map(o => o.value);
-    const unico = modeloDesglosado(modelo, inventario ?? []) ? conStock : estilos;
+    const unico = modeloDesglosado(modelo, inventario ?? [])
+      ? conStock
+      : modeloSinEstilo(modelo, inventario ?? []) ? [] : estilos;
     setF(p => ({
       ...p,
       modelo,
@@ -75,6 +78,7 @@ export function VentaForm({ title, f, setF, onSubmit, onCancel, error, saving, s
   // Modelo con stock repartido por estilo: el estilo es obligatorio y muestra su stock.
   const estilosConStock = edicion ? [] : opcionesEstiloVenta(f.modelo, inventario ?? []);
   const desglosado = !edicion && modeloDesglosado(f.modelo, inventario ?? []);
+  const sinEstilo = !edicion && modeloSinEstilo(f.modelo, inventario ?? []);
   let estilosDisponibles = estilosDelCatalogo(f.marca, f.modelo, productos ?? []);
   if (f.estilo && !estilosDisponibles.includes(f.estilo)) estilosDisponibles = [f.estilo, ...estilosDisponibles];
 
@@ -147,6 +151,9 @@ export function VentaForm({ title, f, setF, onSubmit, onCancel, error, saving, s
         <div><label className="text-xs text-white/40 mb-1 block">Estilo{desglosado ? ' *' : ''}</label>
           {edicion ? (
             <input type="text" disabled value={f.estilo} title={TITULO_BLOQUEADO}
+              className={inp + ' opacity-50 cursor-not-allowed'} />
+          ) : sinEstilo ? (
+            <input type="text" disabled value="" placeholder="Sin estilo" title="Este modelo no lleva estilo."
               className={inp + ' opacity-50 cursor-not-allowed'} />
           ) : desglosado ? (
             <select required value={f.estilo} onChange={e => setF(p => ({ ...p, estilo: e.target.value }))} className={sel}>
