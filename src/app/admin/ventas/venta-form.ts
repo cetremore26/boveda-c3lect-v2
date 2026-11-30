@@ -1,7 +1,8 @@
 import type { DatosVenta, Venta } from '../../api/ventas';
 import type { ItemInventario } from '../../api/inventario';
+import type { Precio } from '../../api/precios';
 import { hoyLocal } from '../../lib/format';
-import { filasDeModelo, modeloDesglosado, normalizarEstilo } from '../estilos';
+import { estiloValido, filasDeModelo, mismoEstilo, modeloDesglosado, normalizarEstilo } from '../estilos';
 
 // Estado, constantes y conversiones del formulario de ventas, sin React.
 
@@ -102,12 +103,43 @@ export function puedeEliminarVenta(v: Pick<Venta, 'orderId'>): boolean {
 
 const etiquetaStock = (stock: number) => `${stock} ud${stock !== 1 ? 's' : ''}`;
 
-// Si el modelo tiene el stock repartido por estilo, la venta debe indicar cuál.
+/**
+ * Modelo en inventario cuyo stock está todo sin estilo: dato de antes de que todo llevara
+ * estilo. El backend no deja venderlo hasta corregir su estilo en inventario.
+ */
+export function modeloSinEstilo(modelo: string, inventario: ItemInventario[]): boolean {
+  const filas = filasDeModelo(modelo, inventario);
+  return filas.length > 0 && !modeloDesglosado(modelo, inventario);
+}
+
+// Toda venta lleva estilo (igual que el backend).
 export function validarEstiloVenta(f: FormState, inventario: ItemInventario[]): string | null {
-  if (modeloDesglosado(f.modelo, inventario) && !f.estilo.trim()) {
+  if (modeloSinEstilo(f.modelo, inventario)) {
+    return `${f.marca} ${f.modelo} tiene stock sin estilo en inventario: corrige su estilo antes de venderlo.`;
+  }
+  if (!estiloValido(f.estilo)) {
     return `Indica el estilo de ${f.marca} ${f.modelo}.`;
   }
   return null;
+}
+
+/**
+ * Precio de la variante (marca, modelo, estilo): la fila de ese estilo o, si no hay, la
+ * fila sin estilo del modelo (dato de antes de los precios por estilo), igual que el
+ * costo que usa el backend para las ventas de pedidos.
+ */
+export function precioDeVariante(
+  precios: Precio[],
+  marca: string,
+  modelo: string,
+  estilo: string,
+): Precio | undefined {
+  const delModelo = precios.filter((p) => p.modelo === modelo && (!p.marca || p.marca === marca));
+  // `p.estilo` puede faltar si responde un backend anterior: cuenta como fila sin estilo.
+  return (
+    (estiloValido(estilo) ? delModelo.find((p) => mismoEstilo(p.estilo, estilo)) : undefined) ??
+    delModelo.find((p) => normalizarEstilo(p.estilo) === '')
+  );
 }
 
 // Modelos con stock para el selector de venta. Un modelo desglosado sale una

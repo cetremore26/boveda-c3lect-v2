@@ -4,11 +4,14 @@ import {
   avisoEstiloNuevo,
   compraAnteriorAlDesglose,
   esEstiloNuevo,
+  estiloValido,
+  estilosDelInventario,
   estilosDelCatalogo,
   filasDeModelo,
   mismoEstilo,
   opcionesEstiloConActual,
   modeloDesglosado,
+  normalizarEstilo,
   opcionesEstiloCompra,
   preguntaEstiloExistente,
   resolverEstiloExistente,
@@ -83,36 +86,24 @@ describe('filasDeModelo / modeloDesglosado', () => {
 });
 
 describe('opcionesEstiloCompra', () => {
-  it('modelo desglosado: estilos de filas más catálogo, sin duplicar ni "sin estilo"', () => {
+  it('estilos de las filas más los del catálogo, sin duplicar ni "sin estilo"', () => {
     const inv = [fila('8365', ''), fila('8365', 'silver')];
-    expect(opcionesEstiloCompra('Curren', '8365', inv, productos)).toEqual({
-      opciones: ['silver', 'Black Gold'],
-      permiteSinEstilo: false,
-    });
+    expect(opcionesEstiloCompra('Curren', '8365', inv, productos)).toEqual(['silver', 'Black Gold']);
   });
-  it('modelo solo con fila vacía: sin opciones y permite sin estilo', () => {
-    expect(opcionesEstiloCompra('Curren', '8365', [fila('8365', '')], productos)).toEqual({
-      opciones: [],
-      permiteSinEstilo: true,
-    });
+  it('sin filas: los del catálogo', () => {
+    expect(opcionesEstiloCompra('Curren', '9999', [], productos)).toEqual(['Otro']);
+    expect(opcionesEstiloCompra('Curren', '1234', [], productos)).toEqual([]);
   });
   it('los valores de las opciones son el estilo guardado, recortado y sin colapsar espacios', () => {
     const inv = [fila('8365', ' Black  Silver ')];
-    expect(opcionesEstiloCompra('Curren', '8365', inv, []).opciones).toEqual(['Black  Silver']);
+    expect(opcionesEstiloCompra('Curren', '8365', inv, [])).toEqual(['Black  Silver']);
   });
-  it('sin filas: catálogo; permite sin estilo solo con 0 o 1 estilos', () => {
-    expect(opcionesEstiloCompra('Curren', '8365', [], productos)).toEqual({
-      opciones: ['Black Gold', 'Silver'],
-      permiteSinEstilo: false,
-    });
-    expect(opcionesEstiloCompra('Curren', '9999', [], productos)).toEqual({
-      opciones: ['Otro'],
-      permiteSinEstilo: true,
-    });
-    expect(opcionesEstiloCompra('Curren', '1234', [], productos)).toEqual({
-      opciones: [],
-      permiteSinEstilo: true,
-    });
+});
+
+describe('estilosDelInventario', () => {
+  it('estilos guardados del modelo, sin vacíos ni repetidos', () => {
+    const inv = [fila('8365', ''), fila('8365', 'Silver'), fila('8365', 'silver '), fila('9999', 'Otro')];
+    expect(estilosDelInventario('8365', inv)).toEqual(['Silver']);
   });
 });
 
@@ -222,5 +213,19 @@ describe('opcionesEstiloConActual', () => {
   });
   it('variante de mayúsculas: agrega el valor actual primero', () => {
     expect(opcionesEstiloConActual(['Silver'], 'silver')).toEqual(['silver', 'Silver']);
+  });
+});
+
+describe('N/A no es un estilo', () => {
+  it('normalizarEstilo lo trata como vacío y estiloValido lo rechaza', () => {
+    expect(normalizarEstilo(' N/A ')).toBe('');
+    expect(mismoEstilo('n/a', '')).toBe(true);
+    expect(estiloValido('N/A')).toBe(false);
+    expect(estiloValido('  ')).toBe(false);
+    expect(estiloValido(undefined)).toBe(false);
+    expect(estiloValido('Negro')).toBe(true);
+  });
+  it('el catálogo no ofrece "N/A" como estilo', () => {
+    expect(estilosDelCatalogo('Lattafa', 'Yara', [{ nombre: 'Lattafa Yara', estilo: 'N/A' }])).toEqual([]);
   });
 });

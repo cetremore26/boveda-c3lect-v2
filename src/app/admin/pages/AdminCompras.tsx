@@ -11,7 +11,7 @@ import { useApiQuery } from '../../hooks/useApiQuery';
 import { useMarcaModeloToggle, NUEVA_MARCA, NUEVO_MODELO } from '../../hooks/useMarcaModeloToggle';
 import { useRefetchOnFocus } from '../../hooks/useRefetchOnFocus';
 import {
-  avisoEstiloNuevo, compraAnteriorAlDesglose, filasDeModelo, opcionesEstiloCompra, opcionesEstiloConActual,
+  avisoEstiloNuevo, compraAnteriorAlDesglose, estiloValido, opcionesEstiloCompra, opcionesEstiloConActual,
   preguntaEstiloExistente, resolverEstiloExistente, textoPreguntaEstiloExistente, unidadesQueSalenAlEditar,
   type PreguntaEstiloExistente,
 } from '../estilos';
@@ -51,15 +51,14 @@ function CompraForm({ title, f, setF, costoPreview, onSubmit, onCancel, error, s
   const { modoMarcaNueva, setModoMarcaNueva, modoModeloNuevo, setModoModeloNuevo } =
     useMarcaModeloToggle(f.marca, f.modelo, marcas, modelosDisponibles);
 
-  const { opciones: estilosOpciones, permiteSinEstilo } =
-    opcionesEstiloCompra(f.marca, f.modelo, inventario, productos);
+  // Toda compra lleva estilo, de cualquier categoría.
+  const estilosOpciones = opcionesEstiloCompra(f.marca, f.modelo, inventario, productos);
   // Al editar, una compra con un estilo que ya no está en las opciones se muestra como texto.
   const [modoEstiloNuevo, setModoEstiloNuevo] = useState(
     () => !!f.estilo && !estilosOpciones.some(o => o.toLowerCase() === f.estilo.trim().toLowerCase()),
   );
-  const soloSinEstilo =
-    estilosOpciones.length === 0 && permiteSinEstilo && filasDeModelo(f.modelo, inventario).length > 0;
   const estilosMostrados = opcionesEstiloConActual(estilosOpciones, f.estilo);
+
 
   function handleEstiloChange(value: string) {
     if (value === NUEVO_ESTILO) {
@@ -149,7 +148,7 @@ function CompraForm({ title, f, setF, costoPreview, onSubmit, onCancel, error, s
             </select>
           )}
         </div>
-        <div><label className="text-xs text-white/40 mb-1 block">Estilo{permiteSinEstilo || estiloBloqueado ? '' : ' *'}</label>
+        <div><label className="text-xs text-white/40 mb-1 block">Estilo{estiloBloqueado ? '' : ' *'}</label>
           {estiloBloqueado ? (
             <div>
               <select disabled value="" className={inp + ' opacity-60 cursor-not-allowed'}>
@@ -160,18 +159,17 @@ function CompraForm({ title, f, setF, costoPreview, onSubmit, onCancel, error, s
           ) : modoEstiloNuevo ? (
             <div>
               <div className="flex gap-2">
-                <input type="text" required={!permiteSinEstilo} placeholder="Black Silver..." value={f.estilo} onChange={e => setF(p => ({ ...p, estilo: e.target.value }))} className={inp} />
-                <button type="button" onClick={() => { setModoEstiloNuevo(false); setF(p => ({ ...p, estilo: '' })); }} className="text-xs text-white/40 hover:text-white whitespace-nowrap px-2">
-                  Elegir existente
-                </button>
+                <input type="text" required placeholder="Black Silver..." value={f.estilo} onChange={e => setF(p => ({ ...p, estilo: e.target.value }))} className={inp} />
+                {estilosOpciones.length > 0 && (
+                  <button type="button" onClick={() => { setModoEstiloNuevo(false); setF(p => ({ ...p, estilo: '' })); }} className="text-xs text-white/40 hover:text-white whitespace-nowrap px-2">
+                    Elegir existente
+                  </button>
+                )}
               </div>
-              {soloSinEstilo && (
-                <p className="text-[11px] text-white/40 mt-1">Solo si es un estilo distinto al que ya tienes en inventario.</p>
-              )}
             </div>
           ) : (
-            <select required={!permiteSinEstilo} value={f.estilo} onChange={e => handleEstiloChange(e.target.value)} className={sel}>
-              {permiteSinEstilo ? <option value="">Sin estilo</option> : <option value="">Seleccionar estilo…</option>}
+            <select required value={f.estilo} onChange={e => handleEstiloChange(e.target.value)} className={sel}>
+              <option value="">Seleccionar estilo…</option>
               {estilosMostrados.map(o => <option key={o} value={o}>{o}</option>)}
               <option value={NUEVO_ESTILO}>+ Nuevo estilo</option>
             </select>
@@ -339,6 +337,10 @@ export default function AdminCompras() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError('');
+    if (!estiloValido(form.estilo)) {
+      setFormError('Indica el estilo de la compra.');
+      return;
+    }
     if (!confirmarEstiloNuevo(form)) return;
     setGuardando(true);
     try {
@@ -380,6 +382,10 @@ export default function AdminCompras() {
   const handleEditSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editId) return;
+    if (!editEstiloBloqueado && !estiloValido(editForm.estilo)) {
+      setEditError('Indica el estilo de la compra.');
+      return;
+    }
     if (!confirmarEstiloNuevo(editForm)) return;
     setGuardando(true);
     setEditError('');

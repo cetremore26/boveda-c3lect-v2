@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams, useLocation } from 'react-router';
 import { productsApi, type DatosProducto } from '../../api/products';
+import { inventarioApi } from '../../api/inventario';
+import { avisoSinConexion } from '../productos/conexion-inventario';
+import { estiloValido } from '../estilos';
 import { useApiQuery } from '../../hooks/useApiQuery';
 
 interface ProductoForm {
@@ -55,6 +58,7 @@ function Field({
       <input
         id={id}
         type={type}
+        required={required}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         className="w-full px-3 py-2 text-sm rounded border outline-none transition-colors focus:border-[#C9A84C]/50"
@@ -133,6 +137,13 @@ export default function AdminProductoForm() {
   // que con el `useState(isEdit)` original.
   const cargando = isEdit && productoQuery.loading;
 
+  // Si un pedido no encontraría la fila de inventario de este producto, se avisa.
+  const sinConectarQuery = useApiQuery(
+    async (signal) => (isEdit ? inventarioApi.productosSinConectar(signal) : null),
+    [isEdit],
+  );
+  const motivoSinConexion = sinConectarQuery.data?.find((p) => p.id === id)?.motivo;
+
   useEffect(() => {
     if (productoQuery.data) {
       setForm(productoQuery.data);
@@ -153,6 +164,7 @@ export default function AdminProductoForm() {
   function validate() {
     const errs: typeof errores = {};
     if (!form.nombre.trim()) errs.nombre = 'Requerido';
+    if (!estiloValido(form.estilo)) errs.estilo = 'Requerido: inventario, precios y ventas identifican cada variante por su estilo';
     if (!isEdit && !form.id.trim()) errs.id = 'Requerido';
     if (!form.precio || isNaN(Number(form.precio)) || Number(form.precio) <= 0)
       errs.precio = 'Precio inválido';
@@ -239,6 +251,12 @@ export default function AdminProductoForm() {
         </p>
       </div>
 
+      {motivoSinConexion && (
+        <div role="alert" className="mb-5 px-4 py-3 rounded text-sm text-yellow-300 border border-yellow-500/30 bg-yellow-500/5">
+          {avisoSinConexion(motivoSinConexion)}
+        </div>
+      )}
+
       {errorGlobal && (
         <div className="mb-5 px-4 py-3 rounded text-sm text-red-400 border border-red-500/20 bg-red-500/5">
           {errorGlobal}
@@ -263,7 +281,15 @@ export default function AdminProductoForm() {
               <Field label="Nombre" id="nombre" value={form.nombre} onChange={set('nombre')} required />
               {errores.nombre && <p className="text-xs text-red-400 mt-1">{errores.nombre}</p>}
             </div>
-            <Field label="Estilo / variante" id="estilo" value={form.estilo} onChange={set('estilo')} />
+            <div>
+              <Field label="Estilo / variante" id="estilo" value={form.estilo} onChange={set('estilo')} required />
+              {errores.estilo && <p className="text-xs text-red-400 mt-1">{errores.estilo}</p>}
+              {isEdit && (
+                <p className="text-[11px] text-white/40 mt-1">
+                  Cambiar el estilo lo renombra también en inventario, compras y ventas.
+                </p>
+              )}
+            </div>
           </div>
 
           <div>

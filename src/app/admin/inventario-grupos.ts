@@ -1,24 +1,24 @@
 import type { ItemInventario } from '../api/inventario';
-import { estilosDelCatalogo, normalizarEstilo } from './estilos';
+import { normalizarEstilo } from './estilos';
 
 export interface GrupoInventario {
   marca: string | null;
   modelo: string;
   filas: ItemInventario[];
   total: number;
-  /** Tiene stock sin estilo aunque el catálogo ya maneja varios estilos. */
-  sinDesglosar: boolean;
+  /** Tiene una fila sin estilo: falta corregir su estilo. */
+  faltaEstilo: boolean;
 }
+
+/** Fila sin estilo: dato de antes de que todo llevara estilo, hay que corregirlo. */
+export const filaSinEstilo = (fila: ItemInventario) => normalizarEstilo(fila.estilo) === '';
 
 /**
  * Agrupa las filas del inventario por modelo (sin distinguir mayúsculas), conservando el
  * orden de aparición de los modelos. Dentro de cada grupo va primero la fila sin estilo
  * y luego los estilos en orden alfabético.
  */
-export function agruparInventario(
-  items: ItemInventario[],
-  productos: { nombre: string; estilo: string }[],
-): GrupoInventario[] {
+export function agruparInventario(items: ItemInventario[]): GrupoInventario[] {
   const mapa = new Map<string, ItemInventario[]>();
   for (const item of items) {
     const clave = normalizarEstilo(item.modelo);
@@ -32,14 +32,12 @@ export function agruparInventario(
       normalizarEstilo(a.estilo).localeCompare(normalizarEstilo(b.estilo)),
     );
     const { marca, modelo } = filas[0];
-    const tieneSinEstilo = filas.some((f) => normalizarEstilo(f.estilo) === '');
     return {
       marca,
       modelo,
       filas,
       total: filas.reduce((s, f) => s + f.stock, 0),
-      sinDesglosar:
-        tieneSinEstilo && estilosDelCatalogo(marca ?? '', modelo, productos).length > 1,
+      faltaEstilo: filas.some(filaSinEstilo),
     };
   });
 }
