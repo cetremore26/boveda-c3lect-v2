@@ -11,11 +11,15 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { productsApi, type ProductoAdmin } from '../../api/products';
+import { inventarioApi } from '../../api/inventario';
 import { formatPrecio as COP } from '../../lib/format';
 import { useApiQuery } from '../../hooks/useApiQuery';
 import { useRefetchOnFocus } from '../../hooks/useRefetchOnFocus';
 import { mensajeDeError } from '../../api/common';
 import { moverEnOrden, cambiosDeOrden } from '../productos/orden-destacados';
+import {
+  avisoSinConexion, etiquetaSinConexion, mapaSinConectar, type MotivoSinConexion,
+} from '../productos/conexion-inventario';
 
 
 
@@ -91,6 +95,14 @@ export default function AdminProductos() {
       setProductos([]);
     }
   }, [productosQuery.data, productosQuery.error]);
+
+  // Productos que un pedido no encontraría en inventario (no descontaría stock).
+  const sinConectarQuery = useApiQuery(
+    (signal) => inventarioApi.productosSinConectar(signal),
+    [],
+  );
+  useRefetchOnFocus(sinConectarQuery.refetch);
+  const sinConectar = mapaSinConectar(sinConectarQuery.data);
 
   const destacadosQuery = useApiQuery<number | null>(async (signal) => {
     const { meta } = await productsApi.listarPaginado(
@@ -360,6 +372,7 @@ export default function AdminProductos() {
                         <FilaSortable
                           key={p.id}
                           p={p}
+                          sinConexion={sinConectar.get(p.id)}
                           posicion={i + 1}
                           onEditar={() => navigate(`/admin/productos/${p.id}`, { state: { from: `${location.pathname}${location.search}` } })}
                           onToggleDisponible={() => toggleDisponible(p.id, p.disponible)}
@@ -381,6 +394,7 @@ export default function AdminProductos() {
                     <FilaProducto
                       key={p.id}
                       p={p}
+                      sinConexion={sinConectar.get(p.id)}
                       onEditar={() => navigate(`/admin/productos/${p.id}`, { state: { from: `${location.pathname}${location.search}` } })}
                       onToggleDisponible={() => toggleDisponible(p.id, p.disponible)}
                       onToggleDestacado={() => toggleDestacado(p.id, p.destacado)}
@@ -453,8 +467,10 @@ export default function AdminProductos() {
 
 // ── Fila de la tabla ──────────────────────────────────────────
 
-function CeldasProducto({ p, onEditar, onToggleDisponible, onToggleDestacado, onEliminar }: {
+function CeldasProducto({ p, sinConexion, onEditar, onToggleDisponible, onToggleDestacado, onEliminar }: {
   p: ProductoAdmin;
+  /** Sin fila de inventario para su modelo y estilo (undefined: conectado). */
+  sinConexion?: MotivoSinConexion;
   onEditar: () => void;
   onToggleDisponible: () => void;
   onToggleDestacado: () => void;
@@ -499,6 +515,15 @@ function CeldasProducto({ p, onEditar, onToggleDisponible, onToggleDestacado, on
             Pendiente
           </span>
         )}
+        {sinConexion && (
+          <span
+            className="text-xs px-2 py-0.5 rounded-full ml-1.5 whitespace-nowrap"
+            style={{ background: 'rgba(239,68,68,0.15)', color: '#F87171' }}
+            title={avisoSinConexion(sinConexion)}
+          >
+            {etiquetaSinConexion(sinConexion)}
+          </span>
+        )}
       </td>
       <td className="px-4 py-3">
         <div className="flex items-center gap-2">
@@ -531,8 +556,9 @@ function CeldasProducto({ p, onEditar, onToggleDisponible, onToggleDestacado, on
   );
 }
 
-function FilaProducto({ p, onEditar, onToggleDisponible, onToggleDestacado, onEliminar }: {
+function FilaProducto({ p, sinConexion, onEditar, onToggleDisponible, onToggleDestacado, onEliminar }: {
   p: ProductoAdmin;
+  sinConexion?: MotivoSinConexion;
   onEditar: () => void;
   onToggleDisponible: () => void;
   onToggleDestacado: () => void;
@@ -540,7 +566,7 @@ function FilaProducto({ p, onEditar, onToggleDisponible, onToggleDestacado, onEl
 }) {
   return (
     <tr className="hover:bg-white/3 transition-colors">
-      <CeldasProducto p={p} onEditar={onEditar} onToggleDisponible={onToggleDisponible} onToggleDestacado={onToggleDestacado} onEliminar={onEliminar} />
+      <CeldasProducto p={p} sinConexion={sinConexion} onEditar={onEditar} onToggleDisponible={onToggleDisponible} onToggleDestacado={onToggleDestacado} onEliminar={onEliminar} />
     </tr>
   );
 }
@@ -548,8 +574,9 @@ function FilaProducto({ p, onEditar, onToggleDisponible, onToggleDestacado, onEl
 // Fila arrastrable — solo se usa en la vista "Destacados". El handle es el
 // único elemento con los listeners de dnd-kit para que arrastrar no choque
 // con hacer click en "Editar"/"Eliminar" del resto de la fila.
-function FilaSortable({ p, posicion, onEditar, onToggleDisponible, onToggleDestacado, onEliminar }: {
+function FilaSortable({ p, sinConexion, posicion, onEditar, onToggleDisponible, onToggleDestacado, onEliminar }: {
   p: ProductoAdmin;
+  sinConexion?: MotivoSinConexion;
   posicion: number;
   onEditar: () => void;
   onToggleDisponible: () => void;
@@ -585,7 +612,7 @@ function FilaSortable({ p, posicion, onEditar, onToggleDisponible, onToggleDesta
           <span className="text-white/40 text-xs tabular-nums">{posicion}</span>
         </div>
       </td>
-      <CeldasProducto p={p} onEditar={onEditar} onToggleDisponible={onToggleDisponible} onToggleDestacado={onToggleDestacado} onEliminar={onEliminar} />
+      <CeldasProducto p={p} sinConexion={sinConexion} onEditar={onEditar} onToggleDisponible={onToggleDisponible} onToggleDestacado={onToggleDestacado} onEliminar={onEliminar} />
     </tr>
   );
 }

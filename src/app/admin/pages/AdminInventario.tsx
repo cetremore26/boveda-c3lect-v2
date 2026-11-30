@@ -1,8 +1,8 @@
 import { Fragment, useMemo, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
+import { mensajeDeError } from '../../api/common';
 import { inventarioApi, type ItemInventario } from '../../api/inventario';
-import { productsApi, type ProductoAdmin } from '../../api/products';
-import { agruparInventario } from '../inventario-grupos';
+import { agruparInventario, filaSinEstilo } from '../inventario-grupos';
 import { formatPrecio as COP } from '../../lib/format';
 import { useApiQuery } from '../../hooks/useApiQuery';
 import { useRefetchOnFocus } from '../../hooks/useRefetchOnFocus';
@@ -13,33 +13,28 @@ export default function AdminInventario() {
   const [filtro, setFiltro] = useState('');
   const [seeding, setSeeding] = useState(false);
   const [seedMsg, setSeedMsg] = useState('');
+  const [seedError, setSeedError] = useState('');
 
   const inventarioQuery = useApiQuery<ItemInventario[]>(async (signal) => {
     return inventarioApi.listar(signal);
   }, []);
   useRefetchOnFocus(inventarioQuery.refetch);
-  const productosQuery = useApiQuery<ProductoAdmin[]>(async (signal) => {
-    return productsApi.listar({}, signal);
-  }, []);
   const items = inventarioQuery.data ?? [];
   const cargando = inventarioQuery.loading;
 
   const handleSeed = async () => {
     setSeeding(true);
     setSeedMsg('');
+    setSeedError('');
     try {
       const data = await inventarioApi.recalcular();
-      const omitidos = data.omitidos?.length ?? 0;
-      const aviso =
-        omitidos > 0
-          ? omitidos === 1
-            ? ' 1 modelo con stock por estilo no se tocó.'
-            : ` ${omitidos} modelos con stock por estilo no se tocaron.`
-          : '';
-      setSeedMsg(`${data.seeded} modelos importados desde compras históricas.${aviso}`);
+      setSeedMsg(
+        `Stock recalculado desde compras y ventas: ${data.seeded} variantes de ${data.modelos.length} modelos.`,
+      );
       inventarioQuery.refetch();
-    } catch {
-      setSeedMsg('Error al poblar el inventario.');
+    } catch (err) {
+      // El backend explica qué no cuadra (p. ej. ventas de un estilo sin compras).
+      setSeedError(mensajeDeError(err, 'Error al recalcular el inventario.'));
     } finally {
       setSeeding(false);
     }
@@ -49,10 +44,7 @@ export default function AdminInventario() {
     ? items.filter(i => i.categoria === filtro)
     : items;
 
-  const grupos = useMemo(
-    () => agruparInventario(filtrados, productosQuery.data ?? []),
-    [filtrados, productosQuery.data],
-  );
+  const grupos = useMemo(() => agruparInventario(filtrados), [filtrados]);
 
   const totalCapital = filtrados.reduce((s, i) => s + i.capitalItem, 0);
   const totalUnidades = filtrados.reduce((s, i) => s + i.stock, 0);
@@ -68,6 +60,7 @@ export default function AdminInventario() {
             {' · '}Capital: <span className="text-[#C9A84C]">{COP(totalCapital)}</span>
           </p>
           {seedMsg && <p className="text-xs text-green-400 mt-1">{seedMsg}</p>}
+          {seedError && <p className="text-xs text-red-400 mt-1 max-w-2xl">{seedError}</p>}
         </div>
         <button
           onClick={handleSeed}
@@ -120,8 +113,8 @@ export default function AdminInventario() {
                       <td className="px-4 py-3 text-white">{item.modelo}</td>
                       <td className="px-4 py-3 text-white/70 whitespace-nowrap">
                         {item.estilo || '—'}
-                        {grupo.sinDesglosar && !item.estilo && (
-                          <span className="ml-2 text-xs px-2 py-0.5 rounded-full" style={{ background: 'rgba(250,204,21,0.1)', color: '#facc15' }}>sin desglosar</span>
+                        {grupo.faltaEstilo && filaSinEstilo(item) && (
+                          <span className="ml-2 text-xs px-2 py-0.5 rounded-full" style={{ background: 'rgba(250,204,21,0.1)', color: '#facc15' }}>falta estilo</span>
                         )}
                       </td>
                       <td className="px-4 py-3">
