@@ -1,11 +1,12 @@
 import { useRef, useState } from 'react';
 import { mensajeDeError } from '../../api/common';
 import { comprasApi } from '../../api/compras';
+import type { ItemInventario } from '../../api/inventario';
 import { marcasApi } from '../../api/marcas';
 import { NUEVA_MARCA } from '../../hooks/useMarcaModeloToggle';
 import { ModalImportar } from './ModalImportar';
 import {
-  ErrorImportacion, MAX_FILAS_IMPORTAR, aFilaImport, conMarcaElegida, conservarInclusion, construirVista, filasParaRevisar,
+  ErrorImportacion, MAX_FILAS_IMPORTAR, aFilaImport, avisoEstiloNuevoImportado, conMarcaElegida, conservarInclusion, construirVista, filasParaRevisar,
   propagarMarca, puedeConfirmar, puedeIncluir,
   type EdicionCompra, type FilaVistaCompra,
 } from './importar-compras';
@@ -58,7 +59,9 @@ function CeldaMarca({ marcas, valor, deshabilitado, onCambiar }: {
   );
 }
 
-export function ImportarCompras({ onCerrar, onImportadas }: {
+export function ImportarCompras({ inventario, onCerrar, onImportadas }: {
+  /** Inventario ya cargado: sirve para avisar de un estilo nuevo en un modelo existente. */
+  inventario: ItemInventario[];
   onCerrar: () => void;
   /** Se llama con cuántas compras se importaron; quien llama recarga sus datos. */
   onImportadas: (cantidad: number) => void;
@@ -120,13 +123,14 @@ export function ImportarCompras({ onCerrar, onImportadas }: {
     };
     if (marca) {
       nuevas = propagarMarca(base, nuevas, marca);
-      if (!marcas.some((m) => m.toLowerCase() === marca.toLowerCase())) setMarcas([...marcas, marca]);
     }
     setEdiciones(nuevas);
     setErrorCambio('');
     setRevisandoCambio(true);
     try {
       await revisar(aplicar(base, nuevas));
+      // La marca nueva entra en la lista solo si la revisión salió bien; si no, la edición se deshace y no queda en el desplegable.
+      if (marca) setMarcas((previas) => (previas.some((m) => m.toLowerCase() === marca.toLowerCase()) ? previas : [...previas, marca]));
     } catch (err) {
       // La edición no se aplicó: se deshace para que la vista y lo que se enviará coincidan.
       setEdiciones(ediciones);
@@ -168,7 +172,8 @@ export function ImportarCompras({ onCerrar, onImportadas }: {
               const etiqueta = p.errores.length > 0
                 ? ETIQUETA.error
                 : f.revision ? ETIQUETA[f.revision.estado] : { texto: p.marca ? 'Sin revisar' : 'Elige la marca', clase: 'text-yellow-400' };
-              const mensajes = [...p.errores, ...(f.revision?.mensajes ?? []), ...p.avisos];
+              const avisoEstilo = avisoEstiloNuevoImportado(p, inventario);
+              const mensajes = [...p.errores, ...(f.revision?.mensajes ?? []), ...p.avisos, ...(avisoEstilo ? [avisoEstilo] : [])];
               return (
                 <tr key={`${p.linea}-${version}`} className="border-t border-white/5 align-top">
                   <td className="px-2 py-2">

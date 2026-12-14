@@ -437,6 +437,7 @@ export default function AdminCompras() {
       )}
       {importando && (
         <ImportarCompras
+          inventario={inventarioItems}
           onCerrar={() => setImportando(false)}
           onImportadas={(n) => {
             setAvisoImportadas(`${n} ${n === 1 ? 'compra importada' : 'compras importadas'}`);
