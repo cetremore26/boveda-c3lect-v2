@@ -29,6 +29,38 @@ export interface DatosPrecio {
   precioCierre?: number;
 }
 
+/** Fila pegada desde el Excel; los precios que vienen vacíos no se tocan. */
+export interface FilaPrecioImport {
+  marca: string;
+  modelo: string;
+  estilo: string;
+  costoUnitario?: number | null;
+  costoAdicional?: number | null;
+  precioPublico?: number | null;
+  precioCierre?: number | null;
+}
+
+export type CampoPrecio = 'costoAdicional' | 'precioPublico' | 'precioCierre';
+
+export interface CambioPrecio {
+  campo: CampoPrecio;
+  antes: number | null;
+  despues: number;
+}
+
+export type EstadoFilaPrecio = 'cambia' | 'sin_cambios' | 'sin_compra' | 'error';
+
+export interface RevisionFilaPrecio {
+  /** Posición de la fila en lo enviado. */
+  indice: number;
+  estado: EstadoFilaPrecio;
+  mensajes: string[];
+  cambios: CambioPrecio[];
+  /** Si el costo del Excel difiere del de la app. */
+  avisoCostoUnitario: { excel: number; app: number } | null;
+  noPublicado: boolean;
+}
+
 export const preciosApi = {
   async listar(signal?: AbortSignal) {
     const { data } = await api.get<Precio[]>('/precios', { signal });
@@ -53,5 +85,19 @@ export const preciosApi = {
     cambios: Partial<Omit<DatosPrecio, 'marca' | 'modelo' | 'estilo'>>,
   ) {
     await api.put(`/precios/${id}`, cambios);
+  },
+
+  async revisarImportacion(filas: FilaPrecioImport[]) {
+    const { data } = await api.post<{ filas: RevisionFilaPrecio[] }>(
+      '/precios/importar/revisar',
+      { filas },
+    );
+    return data.filas;
+  },
+
+  /** Devuelve cuántos precios se actualizaron. */
+  async importar(filas: FilaPrecioImport[]) {
+    const { data } = await api.post<{ actualizados: number }>('/precios/importar', { filas });
+    return data.actualizados;
   },
 };

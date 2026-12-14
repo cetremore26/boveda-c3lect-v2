@@ -7,6 +7,7 @@ import { marcasApi } from '../../api/marcas';
 import { productsApi, type ProductoAdmin } from '../../api/products';
 import { metricsApi, type Financiero } from '../../api/metrics';
 import { formatPrecio as COP, formatFecha as fmtFecha, hoyLocal } from '../../lib/format';
+import { ImportarCompras } from '../importar/ImportarCompras';
 import { useApiQuery } from '../../hooks/useApiQuery';
 import { useMarcaModeloToggle, NUEVA_MARCA, NUEVO_MODELO } from '../../hooks/useMarcaModeloToggle';
 import { useRefetchOnFocus } from '../../hooks/useRefetchOnFocus';
@@ -234,6 +235,8 @@ export default function AdminCompras() {
   const [desde, setDesde]       = useState('');
   const [hasta, setHasta]       = useState('');
   const [showForm, setShowForm] = useState(false);
+  const [importando, setImportando] = useState(false);
+  const [avisoImportadas, setAvisoImportadas] = useState('');
   const [form, setForm]         = useState<FormState>(formVacio);
   const [guardando, setGuardando] = useState(false);
   const [formError, setFormError] = useState('');
@@ -417,6 +420,10 @@ export default function AdminCompras() {
           <h1 className="text-2xl font-semibold text-white mb-1">Compras de Inventario</h1>
           <p className="text-sm text-white/40">{meta.total} registros</p>
         </div>
+        <button onClick={() => { setAvisoImportadas(''); setImportando(true); }}
+          className="flex items-center gap-2 px-4 py-2 rounded text-sm font-medium ml-auto mr-3 text-white/60 hover:text-white border border-white/10">
+          Importar desde Excel
+        </button>
         <button onClick={() => { if (!showForm) setForm(formVacio()); setShowForm(!showForm); setEditId(null); }}
           className="flex items-center gap-2 px-4 py-2 rounded text-sm font-medium"
           style={{ background: 'rgba(201,168,76,0.15)', color: '#C9A84C', border: '1px solid rgba(201,168,76,0.3)' }}>
@@ -424,6 +431,23 @@ export default function AdminCompras() {
           {showForm ? 'Cancelar' : 'Nueva compra'}
         </button>
       </div>
+
+      {avisoImportadas && (
+        <p role="status" className="text-sm text-green-400 bg-green-500/10 rounded px-3 py-2 mb-4">{avisoImportadas}</p>
+      )}
+      {importando && (
+        <ImportarCompras
+          inventario={inventarioItems}
+          onCerrar={() => setImportando(false)}
+          onImportadas={(n) => {
+            setAvisoImportadas(`${n} ${n === 1 ? 'compra importada' : 'compras importadas'}`);
+            setPage(1);
+            comprasQuery.refetch();
+            resumenQuery.refetch();
+            inventarioQuery.refetch();
+          }}
+        />
+      )}
 
       {resumen && (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
