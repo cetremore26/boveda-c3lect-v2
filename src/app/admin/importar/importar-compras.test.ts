@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { FilaCompraPegada } from './parse-excel';
 import type { EstadoFilaCompra } from '../../api/compras';
 import {
-  aFilaImport, filasParaRevisar, inclusionInicial, puedeConfirmar, puedeIncluir,
+  aFilaImport, conservarInclusion, filasParaRevisar, inclusionInicial, puedeConfirmar, puedeIncluir,
   type FilaVistaCompra,
 } from './importar-compras';
 
@@ -80,5 +80,29 @@ describe('filasParaRevisar', () => {
     const { enviadas, posiciones } = filasParaRevisar(filas);
     expect(enviadas).toHaveLength(2);
     expect(posiciones).toEqual([0, 4]);
+  });
+});
+
+describe('conservarInclusion', () => {
+  const v = (linea: number, estado: EstadoFilaCompra | null, incluir: boolean) =>
+    vista(estado, { incluir }, { linea });
+
+  it('conserva la decisión de la fila que sigue incluible con el mismo estado', () => {
+    const r = conservarInclusion(
+      [v(1, 'nueva', false), v(2, 'repetida_en_lo_pegado', true)],
+      [v(1, 'nueva', true), v(2, 'repetida_en_lo_pegado', false)],
+    );
+    expect(r.map((f) => f.incluir)).toEqual([false, true]);
+  });
+  it('usa la inclusión inicial si la fila es nueva o cambió de estado', () => {
+    const r = conservarInclusion(
+      [v(1, 'error', false)],
+      [v(1, 'nueva', true), v(2, 'nueva', true)],
+    );
+    expect(r.map((f) => f.incluir)).toEqual([true, true]);
+  });
+  it('no incluye una fila que dejó de ser incluible', () => {
+    const r = conservarInclusion([v(1, 'nueva', true)], [v(1, 'repetida', false)]);
+    expect(r[0].incluir).toBe(false);
   });
 });

@@ -76,3 +76,13 @@ export function construirVista(
     return { ...base, incluir: puedeIncluir(base) && inclusionInicial(revision?.estado ?? 'error') };
   });
 }
+
+/** Al volver a revisar, conserva la casilla de las filas (por línea) que siguen incluibles con el mismo estado. */
+export function conservarInclusion(anteriores: FilaVistaCompra[], nuevas: FilaVistaCompra[]): FilaVistaCompra[] {
+  const previas = new Map(anteriores.map((f) => [f.pegada.linea, f]));
+  return nuevas.map((n) => {
+    const a = previas.get(n.pegada.linea);
+    if (a && puedeIncluir(n) && a.revision?.estado === n.revision?.estado) return { ...n, incluir: a.incluir };
+    return n;
+  });
+}

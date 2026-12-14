@@ -443,6 +443,7 @@ export default function AdminCompras() {
             setPage(1);
             comprasQuery.refetch();
             resumenQuery.refetch();
+            inventarioQuery.refetch();
           }}
         />
       )}

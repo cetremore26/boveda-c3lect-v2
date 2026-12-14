@@ -4,7 +4,7 @@ import { marcasApi } from '../../api/marcas';
 import { NUEVA_MARCA } from '../../hooks/useMarcaModeloToggle';
 import { ModalImportar } from './ModalImportar';
 import {
-  MAX_FILAS_IMPORTAR, aFilaImport, construirVista, filasParaRevisar, puedeConfirmar, puedeIncluir,
+  MAX_FILAS_IMPORTAR, aFilaImport, conservarInclusion, construirVista, filasParaRevisar, puedeConfirmar, puedeIncluir,
   type FilaVistaCompra,
 } from './importar-compras';
 import { parseFilasCompra, type FilaCompraPegada } from './parse-excel';
@@ -87,7 +87,7 @@ export function ImportarCompras({ onCerrar, onImportadas }: {
     const { enviadas, posiciones } = filasParaRevisar(pegadas);
     const revisiones = enviadas.length > 0 ? await comprasApi.revisarImportacion(enviadas) : [];
     if (mi !== secuencia.current) return;
-    setFilas(construirVista(pegadas, posiciones, revisiones));
+    setFilas((previas) => conservarInclusion(previas, construirVista(pegadas, posiciones, revisiones)));
   };
 
   const onRevisar = async (texto: string) => {
@@ -103,6 +103,7 @@ export function ImportarCompras({ onCerrar, onImportadas }: {
       });
     }
     setBase(parseadas);
+    setFilas([]);
     setEdiciones({});
     setErrorCambio('');
     await revisar(parseadas);
