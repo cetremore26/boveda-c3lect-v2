@@ -27,7 +27,8 @@ export interface FilaPrecioPegada {
 }
 
 const COLUMNAS_COMPRA = 7;
-const COLUMNAS_PRECIO = 8;
+// Ganancia (la 8.ª columna) es opcional y se ignora.
+const COLUMNAS_PRECIO = 7;
 
 /** Pesos enteros: "$ 254.000" → 254000. null = sin valor; NaN = mal escrito. */
 export function parseDinero(celda: string): number | null {
@@ -96,7 +97,7 @@ export function parseFilasCompra(texto: string, marcas: string[]): FilaCompraPeg
   // Si trae dígitos (p. ej. una fecha mal escrita) se trata como dato para que
   // el error se vea y la fila no desaparezca en silencio.
   const primera = lineas[0]?.celdas[0] ?? '';
-  if (lineas.length > 0 && parseFechaDMY(primera) === null && !/\d/.test(primera)) lineas.shift();
+  if (lineas.length > 0 && primera !== '' && parseFechaDMY(primera) === null && !/\d/.test(primera)) lineas.shift();
 
   return lineas.map(({ linea, celdas }) => {
     const errores: string[] = [];

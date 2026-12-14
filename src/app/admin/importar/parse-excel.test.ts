@@ -97,6 +97,11 @@ describe('parseFilasCompra', () => {
     expect(f.costoUnitario).toBeNull();
     expect(f.errores).toHaveLength(3);
   });
+  it('no pierde una primera fila con fecha vacía', () => {
+    const f = parseFilasCompra('\tLattafa X\tA\t1\t$ 10.000\t$ 10.000\tPerfume', ['Lattafa']);
+    expect(f).toHaveLength(1);
+    expect(f[0].errores).toContain('Fecha inválida (usar dd/mm/aaaa).');
+  });
   it('tolera espacios alrededor de las celdas', () => {
     const f = parseFilasCompra(' 26/10/2026 \t Lattafa Yara \t Dulce \t 1 \t $ 10.000 \t $ 10.000 \t Perfume ', ['Lattafa'])[0];
     expect(f.errores).toEqual([]);
@@ -129,5 +134,11 @@ describe('parseFilasPrecio', () => {
     expect(f.costoUnitario).toBeNull();
     expect(f.costoAdicional).toBeNull();
     expect(f.errores).toHaveLength(1);
+  });
+  it('acepta 7 columnas (sin Ganancia) y rechaza 6', () => {
+    const ok = parseFilasPrecio('Yara\tDulce\t$ 1.000\t$ 0\t$ 1.000\t$ 2.000\t$ 1.500', [])[0];
+    expect(ok.errores).toEqual([]);
+    expect(ok.precioCierre).toBe(1500);
+    expect(parseFilasPrecio('Yara\tDulce\t$ 1.000\t$ 0\t$ 1.000\t$ 2.000', [])[0].errores).not.toEqual([]);
   });
 });
