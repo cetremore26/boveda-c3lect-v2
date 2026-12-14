@@ -1,0 +1,78 @@
+// Estado de la importación de compras: qué filas se pueden incluir y si se
+// puede confirmar. Módulo puro: no toca la red ni el DOM.
+import type { EstadoFilaCompra, FilaCompraImport, RevisionFilaCompra } from '../../api/compras';
+import type { FilaCompraPegada } from './parse-excel';
+
+export const MAX_FILAS_IMPORTAR = 200;
+
+export interface FilaVistaCompra {
+  pegada: FilaCompraPegada;
+  /** null = la fila no se envió a revisar (error local o sin marca). */
+  revision: RevisionFilaCompra | null;
+  incluir: boolean;
+}
+
+/** Solo las filas nuevas vienen marcadas. */
+export function inclusionInicial(estado: EstadoFilaCompra | 'sin_marca' | 'error_local'): boolean {
+  return estado === 'nueva';
+}
+
+/** Una fila con error local, sin marca o sin modelo no se envía a revisar. */
+export function seEnviaARevisar(p: FilaCompraPegada): boolean {
+  return p.errores.length === 0 && !!p.marca && p.modelo.trim() !== '';
+}
+
+/** false para repetidas, con error, con error local, sin marca o sin revisar. */
+export function puedeIncluir(fila: FilaVistaCompra): boolean {
+  if (!seEnviaARevisar(fila.pegada) || !fila.revision) return false;
+  return fila.revision.estado === 'nueva' || fila.revision.estado === 'repetida_en_lo_pegado';
+}
+
+/** Al menos una fila incluida y ninguna incluida inválida. */
+export function puedeConfirmar(filas: FilaVistaCompra[]): boolean {
+  const incluidas = filas.filter((f) => f.incluir);
+  return incluidas.length > 0 && incluidas.every(puedeIncluir);
+}
+
+/** Solo se llama con filas que pasaron `seEnviaARevisar`. */
+export function aFilaImport(p: FilaCompraPegada): FilaCompraImport {
+  return {
+    fecha: p.fecha as string,
+    marca: p.marca as string,
+    modelo: p.modelo.trim(),
+    estilo: p.estilo,
+    cantidad: p.cantidad as number,
+    costoUnitario: p.costoUnitario as number,
+    categoria: p.categoria,
+  };
+}
+
+/** Filas a enviar y la posición de cada una en lo pegado (el `indice` de la revisión apunta a `enviadas`). */
+export function filasParaRevisar(pegadas: FilaCompraPegada[]) {
+  const enviadas: FilaCompraImport[] = [];
+  const posiciones: number[] = [];
+  pegadas.forEach((p, i) => {
+    if (!seEnviaARevisar(p)) return;
+    enviadas.push(aFilaImport(p));
+    posiciones.push(i);
+  });
+  return { enviadas, posiciones };
+}
+
+/** Une lo pegado con la revisión del servidor, devolviéndola a la fila correcta. */
+export function construirVista(
+  pegadas: FilaCompraPegada[],
+  posiciones: number[],
+  revisiones: RevisionFilaCompra[],
+): FilaVistaCompra[] {
+  const porPosicion = new Map<number, RevisionFilaCompra>();
+  for (const r of revisiones) {
+    const pos = posiciones[r.indice];
+    if (pos !== undefined) porPosicion.set(pos, r);
+  }
+  return pegadas.map((pegada, i) => {
+    const revision = porPosicion.get(i) ?? null;
+    const base = { pegada, revision, incluir: false };
+    return { ...base, incluir: puedeIncluir(base) && inclusionInicial(revision?.estado ?? 'error') };
+  });
+}
