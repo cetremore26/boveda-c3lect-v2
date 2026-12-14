@@ -1,6 +1,8 @@
 // Estado de la importación de compras: qué filas se pueden incluir y si se
 // puede confirmar. Módulo puro: no toca la red ni el DOM.
 import type { EstadoFilaCompra, FilaCompraImport, RevisionFilaCompra } from '../../api/compras';
+import type { ItemInventario } from '../../api/inventario';
+import { estiloValido, mismoEstilo, normalizarEstilo } from '../estilos';
 import { separarMarca, type FilaCompraPegada } from './parse-excel';
 
 export const MAX_FILAS_IMPORTAR = 200;
@@ -88,6 +90,24 @@ export function conservarInclusion(anteriores: FilaVistaCompra[], nuevas: FilaVi
     if (a && puedeIncluir(n) && a.revision?.estado === n.revision?.estado) return { ...n, incluir: a.incluir };
     return n;
   });
+}
+
+const AVISO_ESTILO_NUEVO = 'Estilo nuevo para este modelo: revisa que esté bien escrito.';
+
+/**
+ * Aviso (no bloquea) si el modelo ya está en el inventario y el estilo de la fila no:
+ * un estilo mal escrito crearía en silencio otra variante. Un modelo del inventario
+ * sin marca cuenta por el modelo.
+ */
+export function avisoEstiloNuevoImportado(p: FilaCompraPegada, inventario: ItemInventario[]): string | null {
+  if (!seEnviaARevisar(p) || !estiloValido(p.estilo)) return null;
+  const marca = normalizarEstilo(p.marca);
+  const modelo = normalizarEstilo(p.modelo);
+  const delModelo = inventario.filter(
+    (i) => normalizarEstilo(i.modelo) === modelo && (i.marca === null || normalizarEstilo(i.marca) === marca),
+  );
+  if (delModelo.length === 0 || delModelo.some((i) => mismoEstilo(i.estilo, p.estilo))) return null;
+  return AVISO_ESTILO_NUEVO;
 }
 
 /** Marca y modelo que el admin dejó en una fila sin marca. */

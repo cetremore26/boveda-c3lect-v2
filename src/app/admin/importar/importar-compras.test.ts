@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { FilaCompraPegada } from './parse-excel';
 import type { EstadoFilaCompra } from '../../api/compras';
+import type { ItemInventario } from '../../api/inventario';
 import {
-  aFilaImport, conMarcaElegida, conservarInclusion, construirVista, filasParaRevisar, inclusionInicial, propagarMarca, puedeConfirmar, puedeIncluir,
+  aFilaImport, avisoEstiloNuevoImportado, conMarcaElegida, conservarInclusion, construirVista, filasParaRevisar, inclusionInicial, propagarMarca, puedeConfirmar, puedeIncluir,
   type FilaVistaCompra,
 } from './importar-compras';
 
@@ -16,6 +17,40 @@ const vista = (estado: EstadoFilaCompra | null, o: Partial<FilaVistaCompra> = {}
   revision: estado ? { indice: 0, estado, mensajes: [] } : null,
   incluir: true,
   ...o,
+});
+
+const itemInv = (marca: string | null, modelo: string, estilo: string): ItemInventario => ({
+  id: `${modelo}-${estilo}`, marca, modelo, estilo, stock: 1, costoUnitario: 10, categoria: 'Reloj', capitalItem: 10,
+});
+
+describe('avisoEstiloNuevoImportado', () => {
+  const inv = [itemInv('Curren', '8427', 'Negro'), itemInv('Curren', '9094', 'Plata')];
+  const AVISO = 'Estilo nuevo para este modelo: revisa que esté bien escrito.';
+
+  it('avisa si el modelo existe y el estilo no', () => {
+    expect(avisoEstiloNuevoImportado(pegada({ estilo: 'Negra' }), inv)).toBe(AVISO);
+  });
+  it('no avisa si el estilo ya existe, sin importar mayúsculas ni espacios sobrantes', () => {
+    expect(avisoEstiloNuevoImportado(pegada({ estilo: ' negro ' }), inv)).toBeNull();
+  });
+  it('compara marca y modelo sin mayúsculas ni espacios sobrantes', () => {
+    expect(avisoEstiloNuevoImportado(pegada({ marca: ' curren', modelo: ' 8427 ', estilo: 'Rojo' }), inv)).toBe(AVISO);
+  });
+  it('no avisa si el modelo no existe (modelo nuevo)', () => {
+    expect(avisoEstiloNuevoImportado(pegada({ modelo: '1111', estilo: 'Rojo' }), inv)).toBeNull();
+  });
+  it('no avisa si el modelo es de otra marca', () => {
+    expect(avisoEstiloNuevoImportado(pegada({ marca: 'Naviforce', estilo: 'Rojo' }), inv)).toBeNull();
+  });
+  it('un modelo del inventario sin marca cuenta por el modelo', () => {
+    expect(avisoEstiloNuevoImportado(pegada({ estilo: 'Rojo' }), [itemInv(null, '8427', 'Negro')])).toBe(AVISO);
+  });
+  it('no avisa sin marca, sin modelo, sin estilo o con error local', () => {
+    expect(avisoEstiloNuevoImportado(pegada({ marca: null, estilo: 'Rojo' }), inv)).toBeNull();
+    expect(avisoEstiloNuevoImportado(pegada({ modelo: ' ', estilo: 'Rojo' }), inv)).toBeNull();
+    expect(avisoEstiloNuevoImportado(pegada({ estilo: '' }), inv)).toBeNull();
+    expect(avisoEstiloNuevoImportado(pegada({ estilo: 'Rojo', errores: ['x'] }), inv)).toBeNull();
+  });
 });
 
 describe('inclusionInicial', () => {
