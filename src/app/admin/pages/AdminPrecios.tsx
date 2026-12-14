@@ -9,6 +9,7 @@ import { useApiQuery } from '../../hooks/useApiQuery';
 import { useRefetchOnFocus } from '../../hooks/useRefetchOnFocus';
 import { useMarcaModeloToggle, NUEVA_MARCA, NUEVO_MODELO } from '../../hooks/useMarcaModeloToggle';
 import { estiloValido, estilosDelInventario } from '../estilos';
+import { ImportarPrecios } from '../importar/ImportarPrecios';
 
 const NUEVO_ESTILO = '__nuevo_estilo__';
 
@@ -23,6 +24,8 @@ export default function AdminPrecios() {
   const [form, setForm]     = useState(EMPTY_FORM);
   const [guardando, setGuardando] = useState(false);
   const [formError, setFormError] = useState('');
+  const [importando, setImportando] = useState(false);
+  const [avisoActualizados, setAvisoActualizados] = useState('');
   const [editId, setEditId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<Record<string, string>>({});
 
@@ -175,6 +178,10 @@ export default function AdminPrecios() {
           <p className="text-sm text-white/40">{items.length} variantes (modelo y estilo)</p>
         </div>
         <div className="flex gap-2">
+        <button onClick={() => { setAvisoActualizados(''); setImportando(true); }}
+          className="flex items-center gap-2 px-4 py-2 rounded text-sm font-medium text-white/60 hover:text-white border border-white/10">
+          Importar desde Excel
+        </button>
         <button onClick={() => setShowForm(!showForm)}
           className="flex items-center gap-2 px-4 py-2 rounded text-sm font-medium"
           style={{ background: 'rgba(201,168,76,0.15)', color: '#C9A84C', border: '1px solid rgba(201,168,76,0.3)' }}>
@@ -183,6 +190,19 @@ export default function AdminPrecios() {
         </button>
         </div>
       </div>
+
+      {avisoActualizados && (
+        <p role="status" className="text-sm text-green-400 bg-green-500/10 rounded px-3 py-2 mb-4">{avisoActualizados}</p>
+      )}
+      {importando && (
+        <ImportarPrecios
+          onCerrar={() => setImportando(false)}
+          onActualizados={(n) => {
+            setAvisoActualizados(`${n} ${n === 1 ? 'precio actualizado' : 'precios actualizados'}`);
+            preciosQuery.refetch();
+          }}
+        />
+      )}
 
       {showForm && (
         <form onSubmit={handleSubmit} className="rounded-lg border p-5 mb-5" style={{ background: '#161616', borderColor: 'rgba(201,168,76,0.2)' }}>
