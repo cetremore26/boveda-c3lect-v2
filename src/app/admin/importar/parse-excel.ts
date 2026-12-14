@@ -6,6 +6,8 @@ export interface FilaCompraPegada {
   fecha: string | null;
   marca: string | null;
   modelo: string;
+  /** Texto de la celda Modelo tal como vino (con la marca delante), para volver a separarla. */
+  textoModelo: string;
   estilo: string;
   cantidad: number | null;
   costoUnitario: number | null;
@@ -135,6 +137,7 @@ export function parseFilasCompra(texto: string, marcas: string[]): FilaCompraPeg
       fecha,
       marca,
       modelo,
+      textoModelo: c(1),
       estilo: c(2),
       cantidad,
       costoUnitario,

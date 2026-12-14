@@ -66,6 +66,7 @@ describe('parseFilasCompra', () => {
         fecha: '2026-10-26',
         marca: 'Lattafa',
         modelo: 'Art Of Universe 3.4 EDP U',
+        textoModelo: 'Lattafa Art Of Universe 3.4 EDP U',
         estilo: 'Cítrico',
         cantidad: 2,
         costoUnitario: 153000,

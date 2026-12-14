@@ -1,7 +1,7 @@
 // Estado de la importación de compras: qué filas se pueden incluir y si se
 // puede confirmar. Módulo puro: no toca la red ni el DOM.
 import type { EstadoFilaCompra, FilaCompraImport, RevisionFilaCompra } from '../../api/compras';
-import type { FilaCompraPegada } from './parse-excel';
+import { separarMarca, type FilaCompraPegada } from './parse-excel';
 
 export const MAX_FILAS_IMPORTAR = 200;
 
@@ -88,4 +88,30 @@ export function conservarInclusion(anteriores: FilaVistaCompra[], nuevas: FilaVi
     if (a && puedeIncluir(n) && a.revision?.estado === n.revision?.estado) return { ...n, incluir: a.incluir };
     return n;
   });
+}
+
+/** Marca y modelo que el admin dejó en una fila sin marca. */
+export interface EdicionCompra { marca: string | null; modelo: string }
+
+const modeloSinMarca = (texto: string, marca: string | null) => separarMarca(texto, marca ? [marca] : []).modelo;
+
+/** Al elegir la marca se quita del inicio del modelo, salvo que el modelo se haya escrito a mano. */
+export function conMarcaElegida(fila: FilaCompraPegada, actual: EdicionCompra, marca: string | null): EdicionCompra {
+  const sinTocar = actual.modelo === modeloSinMarca(fila.textoModelo, actual.marca);
+  return { marca, modelo: sinTocar ? modeloSinMarca(fila.textoModelo, marca) : actual.modelo };
+}
+
+/** Aplica la marca elegida a las demás filas aún sin marca cuyo texto empieza por ella. */
+export function propagarMarca(
+  base: FilaCompraPegada[],
+  ediciones: Record<number, EdicionCompra>,
+  marca: string,
+): Record<number, EdicionCompra> {
+  const salida = { ...ediciones };
+  for (const fila of base) {
+    const actual = salida[fila.linea] ?? { marca: fila.marca, modelo: fila.modelo };
+    if (actual.marca !== null || separarMarca(fila.textoModelo, [marca]).marca === null) continue;
+    salida[fila.linea] = conMarcaElegida(fila, actual, marca);
+  }
+  return salida;
 }

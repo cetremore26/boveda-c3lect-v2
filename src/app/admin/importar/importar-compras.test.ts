@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import type { FilaCompraPegada } from './parse-excel';
 import type { EstadoFilaCompra } from '../../api/compras';
 import {
-  aFilaImport, conservarInclusion, construirVista, filasParaRevisar, inclusionInicial, puedeConfirmar, puedeIncluir,
+  aFilaImport, conMarcaElegida, conservarInclusion, construirVista, filasParaRevisar, inclusionInicial, propagarMarca, puedeConfirmar, puedeIncluir,
   type FilaVistaCompra,
 } from './importar-compras';
 
 const pegada = (o: Partial<FilaCompraPegada> = {}): FilaCompraPegada => ({
-  linea: 1, fecha: '2026-10-26', marca: 'Curren', modelo: '8427', estilo: 'Negro',
+  linea: 1, fecha: '2026-10-26', marca: 'Curren', modelo: '8427', textoModelo: 'Curren 8427', estilo: 'Negro',
   cantidad: 2, costoUnitario: 100000, categoria: 'Reloj', errores: [], avisos: [], ...o,
 });
 
@@ -127,5 +127,46 @@ describe('construirVista', () => {
     const vistas = construirVista([pegada()], [0], [rev(0, 'nueva'), rev(5, 'nueva')]);
     expect(vistas).toHaveLength(1);
     expect(vistas[0].revision?.estado).toBe('nueva');
+  });
+});
+
+describe('conMarcaElegida', () => {
+  const sinMarca = pegada({ marca: null, modelo: 'Rolex Submariner 123', textoModelo: 'Rolex Submariner 123' });
+  const actual = { marca: null, modelo: 'Rolex Submariner 123' };
+
+  it('quita la marca elegida del inicio del modelo', () => {
+    expect(conMarcaElegida(sinMarca, actual, 'Rolex')).toEqual({ marca: 'Rolex', modelo: 'Submariner 123' });
+  });
+  it('deja el modelo completo si la marca no es prefijo', () => {
+    expect(conMarcaElegida(sinMarca, actual, 'Omega')).toEqual({ marca: 'Omega', modelo: 'Rolex Submariner 123' });
+  });
+  it('al quitar la marca devuelve el texto completo', () => {
+    expect(conMarcaElegida(sinMarca, { marca: 'Rolex', modelo: 'Submariner 123' }, null))
+      .toEqual({ marca: null, modelo: 'Rolex Submariner 123' });
+  });
+  it('respeta el modelo escrito a mano', () => {
+    expect(conMarcaElegida(sinMarca, { marca: null, modelo: 'Sub 123' }, 'Rolex')).toEqual({ marca: 'Rolex', modelo: 'Sub 123' });
+  });
+});
+
+describe('propagarMarca', () => {
+  const base = [
+    pegada({ linea: 1, marca: null, modelo: 'Rolex Submariner', textoModelo: 'Rolex Submariner' }),
+    pegada({ linea: 2, marca: null, modelo: 'Rolex Datejust', textoModelo: 'Rolex Datejust' }),
+    pegada({ linea: 3, marca: null, modelo: 'Omega Speedmaster', textoModelo: 'Omega Speedmaster' }),
+    pegada({ linea: 4, marca: 'Curren', modelo: '8427', textoModelo: 'Curren 8427' }),
+  ];
+
+  it('aplica la marca a las demás filas sin marca que empiezan por ella', () => {
+    const r = propagarMarca(base, {}, 'Rolex');
+    expect(r).toEqual({
+      1: { marca: 'Rolex', modelo: 'Submariner' },
+      2: { marca: 'Rolex', modelo: 'Datejust' },
+    });
+  });
+  it('no pisa filas que ya tienen marca elegida', () => {
+    const r = propagarMarca(base, { 2: { marca: 'Otra', modelo: 'Rolex Datejust' } }, 'Rolex');
+    expect(r[2]).toEqual({ marca: 'Otra', modelo: 'Rolex Datejust' });
+    expect(r[1]).toEqual({ marca: 'Rolex', modelo: 'Submariner' });
   });
 });

@@ -5,12 +5,11 @@ import { marcasApi } from '../../api/marcas';
 import { NUEVA_MARCA } from '../../hooks/useMarcaModeloToggle';
 import { ModalImportar } from './ModalImportar';
 import {
-  ErrorImportacion, MAX_FILAS_IMPORTAR, aFilaImport, conservarInclusion, construirVista, filasParaRevisar, puedeConfirmar, puedeIncluir,
-  type FilaVistaCompra,
+  ErrorImportacion, MAX_FILAS_IMPORTAR, aFilaImport, conMarcaElegida, conservarInclusion, construirVista, filasParaRevisar,
+  propagarMarca, puedeConfirmar, puedeIncluir,
+  type EdicionCompra, type FilaVistaCompra,
 } from './importar-compras';
 import { parseFilasCompra, type FilaCompraPegada } from './parse-excel';
-
-interface Edicion { marca: string | null; modelo: string }
 
 const ETIQUETA: Record<string, { texto: string; clase: string }> = {
   nueva: { texto: 'Nueva', clase: 'text-green-400' },
@@ -66,7 +65,7 @@ export function ImportarCompras({ onCerrar, onImportadas }: {
 }) {
   const [marcas, setMarcas] = useState<string[]>([]);
   const [base, setBase] = useState<FilaCompraPegada[]>([]);
-  const [ediciones, setEdiciones] = useState<Record<number, Edicion>>({});
+  const [ediciones, setEdiciones] = useState<Record<number, EdicionCompra>>({});
   const [filas, setFilas] = useState<FilaVistaCompra[]>([]);
   const [revisandoCambio, setRevisandoCambio] = useState(false);
   const [errorCambio, setErrorCambio] = useState('');
@@ -75,7 +74,7 @@ export function ImportarCompras({ onCerrar, onImportadas }: {
   // Descarta respuestas de revisiones anteriores.
   const secuencia = useRef(0);
 
-  const aplicar = (b: FilaCompraPegada[], ed: Record<number, Edicion>) =>
+  const aplicar = (b: FilaCompraPegada[], ed: Record<number, EdicionCompra>) =>
     b.map((f) => (ed[f.linea] ? { ...f, ...ed[f.linea] } : f));
 
   /** Revisa todo con el servidor y reconstruye la vista. Devuelve false si llegó una revisión más nueva. */
@@ -109,11 +108,20 @@ export function ImportarCompras({ onCerrar, onImportadas }: {
     await revisar(parseadas);
   };
 
-  const editar = async (linea: number, cambio: Partial<Edicion>) => {
+  const editar = async (linea: number, cambio: Partial<EdicionCompra>) => {
     const original = base.find((f) => f.linea === linea);
     if (!original) return;
     const actual = ediciones[linea] ?? { marca: original.marca, modelo: original.modelo };
-    const nuevas = { ...ediciones, [linea]: { ...actual, ...cambio } };
+    const marca = cambio.marca;
+    // Al elegir la marca, el modelo pierde la marca del inicio; las demás filas sin marca que la usan la reciben también.
+    let nuevas = {
+      ...ediciones,
+      [linea]: marca !== undefined ? conMarcaElegida(original, actual, marca) : { ...actual, ...cambio },
+    };
+    if (marca) {
+      nuevas = propagarMarca(base, nuevas, marca);
+      if (!marcas.some((m) => m.toLowerCase() === marca.toLowerCase())) setMarcas([...marcas, marca]);
+    }
     setEdiciones(nuevas);
     setErrorCambio('');
     setRevisandoCambio(true);
@@ -178,7 +186,7 @@ export function ImportarCompras({ onCerrar, onImportadas }: {
                   <td className="px-2 py-2">
                     {editable
                       ? <input
-                          defaultValue={p.modelo} disabled={revisandoCambio} className={campo} aria-label={`Modelo línea ${p.linea}`}
+                          key={p.modelo} defaultValue={p.modelo} disabled={revisandoCambio} className={campo} aria-label={`Modelo línea ${p.linea}`}
                           onBlur={(e) => { if (e.target.value !== p.modelo) editar(p.linea, { modelo: e.target.value }); }}
                         />
                       : p.modelo}
