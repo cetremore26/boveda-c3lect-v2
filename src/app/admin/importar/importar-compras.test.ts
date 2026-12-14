@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { FilaCompraPegada } from './parse-excel';
 import type { EstadoFilaCompra } from '../../api/compras';
 import {
-  aFilaImport, conservarInclusion, filasParaRevisar, inclusionInicial, puedeConfirmar, puedeIncluir,
+  aFilaImport, conservarInclusion, construirVista, filasParaRevisar, inclusionInicial, puedeConfirmar, puedeIncluir,
   type FilaVistaCompra,
 } from './importar-compras';
 
@@ -104,5 +104,28 @@ describe('conservarInclusion', () => {
   it('no incluye una fila que dejó de ser incluible', () => {
     const r = conservarInclusion([v(1, 'nueva', true)], [v(1, 'repetida', false)]);
     expect(r[0].incluir).toBe(false);
+  });
+});
+
+describe('construirVista', () => {
+  const rev = (indice: number, estado: EstadoFilaCompra) => ({ indice, estado, mensajes: [] });
+
+  it('devuelve cada revisión a su fila y deja sin revisar las no enviadas', () => {
+    const pegadas = [
+      pegada({ linea: 1 }),
+      pegada({ linea: 2, errores: ['x'] }),
+      pegada({ linea: 3, marca: null }),
+      pegada({ linea: 4, modelo: ' ' }),
+      pegada({ linea: 5 }),
+    ];
+    const vistas = construirVista(pegadas, [0, 4], [rev(0, 'nueva'), rev(1, 'repetida')]);
+    expect(vistas.map((f) => f.revision?.estado ?? null)).toEqual(['nueva', null, null, null, 'repetida']);
+    expect(vistas.map((f) => f.incluir)).toEqual([true, false, false, false, false]);
+  });
+
+  it('ignora un indice fuera de rango', () => {
+    const vistas = construirVista([pegada()], [0], [rev(0, 'nueva'), rev(5, 'nueva')]);
+    expect(vistas).toHaveLength(1);
+    expect(vistas[0].revision?.estado).toBe('nueva');
   });
 });

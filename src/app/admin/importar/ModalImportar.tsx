@@ -1,11 +1,13 @@
 import { useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { mensajeDeError } from '../../api/common';
+import { ErrorImportacion } from './importar-compras';
 
 type Fase = 'escribiendo' | 'revisando' | 'revisado' | 'enviando';
 
 /** Mensaje de una importación fallida; un 409 pide volver a revisar. */
 export function mensajeImportacion(err: unknown, fallback: string): string {
+  if (err instanceof ErrorImportacion) return err.message;
   const base = mensajeDeError(err, fallback);
   const status = (err as { response?: { status?: number } } | null)?.response?.status;
   return status === 409 ? `${base} Vuelve a revisar.` : base;
@@ -60,7 +62,7 @@ export function ModalImportar({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
       <div
-        role="dialog" aria-label={titulo}
+        role="dialog" aria-modal="true" aria-label={titulo}
         className="rounded-lg p-6 w-full max-w-5xl mx-4 max-h-[90vh] flex flex-col border"
         style={{ background: '#161616', borderColor: 'rgba(255,255,255,0.1)' }}
       >

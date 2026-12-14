@@ -5,6 +5,9 @@ import type { FilaCompraPegada } from './parse-excel';
 
 export const MAX_FILAS_IMPORTAR = 200;
 
+/** Error con un mensaje ya listo para mostrar al admin (no viene de la API). */
+export class ErrorImportacion extends Error {}
+
 export interface FilaVistaCompra {
   pegada: FilaCompraPegada;
   /** null = la fila no se envió a revisar (error local o sin marca). */

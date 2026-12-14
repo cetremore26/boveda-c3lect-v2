@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react';
+import { mensajeDeError } from '../../api/common';
 import { comprasApi } from '../../api/compras';
 import { marcasApi } from '../../api/marcas';
 import { NUEVA_MARCA } from '../../hooks/useMarcaModeloToggle';
 import { ModalImportar } from './ModalImportar';
 import {
-  MAX_FILAS_IMPORTAR, aFilaImport, conservarInclusion, construirVista, filasParaRevisar, puedeConfirmar, puedeIncluir,
+  ErrorImportacion, MAX_FILAS_IMPORTAR, aFilaImport, conservarInclusion, construirVista, filasParaRevisar, puedeConfirmar, puedeIncluir,
   type FilaVistaCompra,
 } from './importar-compras';
 import { parseFilasCompra, type FilaCompraPegada } from './parse-excel';
@@ -69,6 +70,8 @@ export function ImportarCompras({ onCerrar, onImportadas }: {
   const [filas, setFilas] = useState<FilaVistaCompra[]>([]);
   const [revisandoCambio, setRevisandoCambio] = useState(false);
   const [errorCambio, setErrorCambio] = useState('');
+  // Cambia al fallar una re-revisión para que los campos de la fila vuelvan a su valor confirmado.
+  const [version, setVersion] = useState(0);
   // Descarta respuestas de revisiones anteriores.
   const secuencia = useRef(0);
 
@@ -78,11 +81,10 @@ export function ImportarCompras({ onCerrar, onImportadas }: {
   /** Revisa todo con el servidor y reconstruye la vista. Devuelve false si llegó una revisión más nueva. */
   const revisar = async (pegadas: FilaCompraPegada[]) => {
     const mi = ++secuencia.current;
-    if (pegadas.length === 0) throw new Error('Sin filas');
     if (pegadas.length > MAX_FILAS_IMPORTAR) {
-      throw Object.assign(new Error('Demasiadas filas'), {
-        response: { data: { message: `Pegaste ${pegadas.length} filas y el máximo es ${MAX_FILAS_IMPORTAR} por importación. Divídelas en tandas.` } },
-      });
+      throw new ErrorImportacion(
+        `Pegaste ${pegadas.length} filas y el máximo es ${MAX_FILAS_IMPORTAR} por importación. Divídelas en tandas.`,
+      );
     }
     const { enviadas, posiciones } = filasParaRevisar(pegadas);
     const revisiones = enviadas.length > 0 ? await comprasApi.revisarImportacion(enviadas) : [];
@@ -98,9 +100,7 @@ export function ImportarCompras({ onCerrar, onImportadas }: {
     }
     const parseadas = parseFilasCompra(texto, lista);
     if (parseadas.length === 0) {
-      throw Object.assign(new Error('Sin filas'), {
-        response: { data: { message: 'No encontré filas en lo pegado.' } },
-      });
+      throw new ErrorImportacion('No encontré filas en lo pegado.');
     }
     setBase(parseadas);
     setFilas([]);
@@ -119,8 +119,11 @@ export function ImportarCompras({ onCerrar, onImportadas }: {
     setRevisandoCambio(true);
     try {
       await revisar(aplicar(base, nuevas));
-    } catch {
-      setErrorCambio('No se pudo volver a revisar. Intenta de nuevo.');
+    } catch (err) {
+      // La edición no se aplicó: se deshace para que la vista y lo que se enviará coincidan.
+      setEdiciones(ediciones);
+      setVersion((v) => v + 1);
+      setErrorCambio(mensajeDeError(err, 'No se pudo volver a revisar'));
     } finally {
       setRevisandoCambio(false);
     }
@@ -156,10 +159,10 @@ export function ImportarCompras({ onCerrar, onImportadas }: {
               const editable = orig?.marca === null;
               const etiqueta = p.errores.length > 0
                 ? ETIQUETA.error
-                : f.revision ? ETIQUETA[f.revision.estado] : { texto: 'Elige la marca', clase: 'text-yellow-400' };
+                : f.revision ? ETIQUETA[f.revision.estado] : { texto: p.marca ? 'Sin revisar' : 'Elige la marca', clase: 'text-yellow-400' };
               const mensajes = [...p.errores, ...(f.revision?.mensajes ?? []), ...p.avisos];
               return (
-                <tr key={p.linea} className="border-t border-white/5 align-top">
+                <tr key={`${p.linea}-${version}`} className="border-t border-white/5 align-top">
                   <td className="px-2 py-2">
                     <input
                       type="checkbox" checked={f.incluir} aria-label={`Incluir línea ${p.linea}`}
