@@ -4,7 +4,7 @@ import { preciosApi, type CampoPrecio } from '../../api/precios';
 import { ModalImportar } from './ModalImportar';
 import { ErrorImportacion, MAX_FILAS_IMPORTAR } from './importar-compras';
 import {
-  cantidadQueCambia, construirVista, erroresLocales, filasParaRevisar, puedeConfirmar,
+  cantidadQueCambia, construirVista, erroresLocales, filasParaRevisar, marcaDesconocida, puedeConfirmar,
   type FilaVistaPrecio,
 } from './importar-precios';
 import { parseFilasPrecio } from './parse-excel';
@@ -69,7 +69,8 @@ export function ImportarPrecios({ onCerrar, onActualizados }: {
             const p = f.pegada;
             const locales = erroresLocales(p);
             const r = f.revision;
-            const etiqueta = locales.length > 0 ? ETIQUETA_ESTADO.error : r ? ETIQUETA_ESTADO[r.estado] : ETIQUETA_ESTADO.error;
+            const etiqueta = locales.length > 0 ? ETIQUETA_ESTADO.error : marcaDesconocida(p)
+              ? { texto: 'Sin compra · marca desconocida', clase: ETIQUETA_ESTADO.sin_compra.clase } : r ? ETIQUETA_ESTADO[r.estado] : ETIQUETA_ESTADO.error;
             const avisos = [
               ...locales,
               ...(r?.mensajes ?? []),

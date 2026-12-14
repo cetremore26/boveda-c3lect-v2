@@ -10,7 +10,8 @@ export function mensajeImportacion(err: unknown, fallback: string): string {
   if (err instanceof ErrorImportacion) return err.message;
   const base = mensajeDeError(err, fallback);
   const status = (err as { response?: { status?: number } } | null)?.response?.status;
-  return status === 409 ? `${base} Vuelve a revisar.` : base;
+  // El servidor ya pide volver a revisar en algunos 409.
+  return status === 409 && !/vuelve a revisar/i.test(base) ? `${base} Vuelve a revisar.` : base;
 }
 
 interface Props {
@@ -86,7 +87,7 @@ export function ModalImportar({
         </div>
 
         {error && (
-          <p role="alert" className="text-sm text-red-400 bg-red-500/10 rounded px-3 py-2 mt-3">{error}</p>
+          <p role="alert" className="text-sm text-red-400 bg-red-500/10 rounded px-3 py-2 mt-3 whitespace-pre-line">{error}</p>
         )}
 
         <div className="flex gap-3 justify-end mt-4">

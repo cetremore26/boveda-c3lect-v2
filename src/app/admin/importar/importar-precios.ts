@@ -9,17 +9,21 @@ export interface FilaVistaPrecio {
   revision: RevisionFilaPrecio | null;
 }
 
-/** Errores de la fila antes de enviarla: los del parseo, marca desconocida o sin modelo. */
+/** Errores de la fila antes de enviarla: los del parseo o sin modelo. */
 export function erroresLocales(p: FilaPrecioPegada): string[] {
   const errores = [...p.errores];
-  if (!p.marca) errores.push('Marca desconocida: importa primero la compra.');
   if (p.modelo.trim() === '') errores.push('Falta el modelo.');
   return errores;
 }
 
-/** Una fila con error local no se envía a revisar. */
+/** Marca que no está en la app: se trata como sin compra (no bloquea ni se envía). */
+export function marcaDesconocida(p: FilaPrecioPegada): boolean {
+  return !p.marca && erroresLocales(p).length === 0;
+}
+
+/** Una fila con error local o de marca desconocida no se envía a revisar. */
 export function seEnviaARevisar(p: FilaPrecioPegada): boolean {
-  return erroresLocales(p).length === 0;
+  return !!p.marca && erroresLocales(p).length === 0;
 }
 
 /** Solo se llama con filas que pasaron `seEnviaARevisar`. Las celdas vacías van como null (nunca borran). */
@@ -69,6 +73,7 @@ export function cantidadQueCambia(filas: FilaVistaPrecio[]): number {
 /** Sin errores (locales ni del servidor, ni filas enviadas sin revisar) y con al menos un cambio. */
 export function puedeConfirmar(filas: FilaVistaPrecio[]): boolean {
   const hayError = filas.some((f) =>
-    !seEnviaARevisar(f.pegada) || f.revision === null || f.revision.estado === 'error');
+    !marcaDesconocida(f.pegada) &&
+    (!seEnviaARevisar(f.pegada) || f.revision === null || f.revision.estado === 'error'));
   return !hayError && cantidadQueCambia(filas) > 0;
 }
