@@ -4,7 +4,7 @@ import type { ItemInventario } from '../../api/inventario';
 import { FUENTES } from '../ventas/venta-form';
 import type { FilaVentaPegada } from './parse-excel';
 import {
-  conErroresDeStock, conservarInclusion, construirVista, datosParaImportar, erroresDeStock,
+  conErroresDeStock, conservarInclusion, construirVista, datosParaImportar, erroresDeStock, estadoMostrado,
   mensajeInventario, vistaConStock, inclusionInicial, puedeConfirmar,
   puedeIncluir, textoBotonImportar, textoResultado, type FilaVistaVenta,
 } from './importar-ventas';
@@ -54,6 +54,24 @@ describe('inclusionInicial / puedeIncluir', () => {
     expect(puedeIncluir(vista('error'))).toBe(false);
     expect(puedeIncluir(vista(null))).toBe(false);
     expect(puedeIncluir(vista('nueva', {}, { errores: ['x'] }))).toBe(false);
+  });
+});
+
+describe('estadoMostrado', () => {
+  it('sin stock se muestra como sin_stock en vez de nueva', () => {
+    expect(estadoMostrado(vista('nueva', { errorStock: MSG }))).toBe('sin_stock');
+    expect(estadoMostrado(vista('repetida_en_lo_pegado', { errorStock: MSG }))).toBe('sin_stock');
+  });
+
+  it('sin error de stock muestra el estado de la revisión', () => {
+    expect(estadoMostrado(vista('nueva'))).toBe('nueva');
+    expect(estadoMostrado(vista('cambia_abono'))).toBe('cambia_abono');
+    expect(estadoMostrado(vista('repetida'))).toBe('repetida');
+  });
+
+  it('error local o sin revisión se muestra como error', () => {
+    expect(estadoMostrado(vista(null))).toBe('error');
+    expect(estadoMostrado(vista('nueva', { errorStock: MSG }, { errores: ['x'] }))).toBe('error');
   });
 });
 

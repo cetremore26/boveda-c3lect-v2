@@ -30,6 +30,12 @@ export function puedeIncluir(fila: FilaVistaVenta): boolean {
   return e === 'nueva' || e === 'cambia_abono' || e === 'repetida_en_lo_pegado';
 }
 
+/** Estado que se muestra en la tabla: error local, sin stock o el de la revisión. */
+export function estadoMostrado(fila: FilaVistaVenta): EstadoFilaVenta | 'sin_stock' {
+  if (!seEnviaARevisar(fila.pegada) || !fila.revision) return 'error';
+  return fila.errorStock !== null ? 'sin_stock' : fila.revision.estado;
+}
+
 /** Al menos una fila incluida y ninguna incluida inválida o sin stock. */
 export function puedeConfirmar(filas: FilaVistaVenta[]): boolean {
   const incluidas = filas.filter((f) => f.incluir);

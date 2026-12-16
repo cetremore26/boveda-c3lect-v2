@@ -7,7 +7,7 @@ import { ETIQUETA_ESTADO, fechaCorta, validarMaxFilas } from './comun';
 import { ModalImportar } from './ModalImportar';
 import { ErrorImportacion } from './importar-compras';
 import {
-  conservarInclusion, construirVista, datosParaImportar, filasParaRevisar, mensajeInventario, puedeConfirmar,
+  conservarInclusion, construirVista, datosParaImportar, estadoMostrado, filasParaRevisar, mensajeInventario, puedeConfirmar,
   puedeIncluir, textoBotonImportar, vistaConStock, type FilaVistaVenta,
 } from './importar-ventas';
 import { parseFilasVenta, type FilaVentaPegada } from './parse-excel';
@@ -15,6 +15,7 @@ import { parseFilasVenta, type FilaVentaPegada } from './parse-excel';
 const ETIQUETA: Record<string, { texto: string; clase: string }> = {
   ...ETIQUETA_ESTADO,
   cambia_abono: { texto: 'Cambia el abono', clase: 'text-[#C9A84C]' },
+  sin_stock: { texto: 'Sin stock', clase: 'text-red-400' },
 };
 
 export function ImportarVentas({ inventario, errorInventario, onCerrar, onImportadas }: {
@@ -78,7 +79,7 @@ export function ImportarVentas({ inventario, errorInventario, onCerrar, onImport
           {filas.map((f) => {
             const p = f.pegada;
             const r = f.revision;
-            const etiqueta = p.errores.length > 0 || !r ? ETIQUETA.error : ETIQUETA[r.estado];
+            const etiqueta = ETIQUETA[estadoMostrado(f)];
             const mensajes = [...p.errores, ...(r?.mensajes ?? []), ...(r?.avisos ?? []), ...(f.errorStock ? [f.errorStock] : [])];
             return (
               <tr key={p.linea} className="border-t border-white/5 align-top">
