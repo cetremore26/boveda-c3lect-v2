@@ -53,10 +53,15 @@ const COLUMNAS_VENTA = 13;
 // Ganancia (la 8.ª columna) es opcional y se ignora.
 const COLUMNAS_PRECIO = 7;
 
+/** "-", "$-" o "$ -": así muestra Excel el cero en formato contable. */
+function esGuion(celda: string): boolean {
+  return /^\$?\s*-+$/.test(celda.trim());
+}
+
 /** Pesos enteros: "$ 254.000" → 254000. null = sin valor; NaN = mal escrito. */
 export function parseDinero(celda: string): number | null {
   const t = celda.trim();
-  if (t === '' || /^\$?\s*-+$/.test(t)) return null;
+  if (t === '' || esGuion(t)) return null;
   const m = /^\$?\s*(\d{1,3}(?:\.\d{3})+|\d+)$/.exec(t);
   if (!m) return Number.NaN;
   return Number(m[1].replace(/\./g, ''));
@@ -229,9 +234,12 @@ export function parseFilasVenta(texto: string, marcas: string[]): FilaVentaPegad
     const { marca, modelo } = separarMarca(c(3), marcas);
     if (marca === null) errores.push('Marca desconocida: importa primero la compra.');
 
-    const precioVenta = dineroOError(c(5), 'Precio de venta', errores);
-    if (precioVenta === null && !errores.includes('Precio de venta inválido.')) {
-      errores.push('Precio de venta inválido.');
+    // Un guion es 0 (Uso Personal); una celda vacía es un error.
+    let precioVenta: number | null = 0;
+    if (!esGuion(c(5))) {
+      const antes = errores.length;
+      precioVenta = dineroOError(c(5), 'Precio de venta', errores);
+      if (precioVenta === null && errores.length === antes) errores.push('Precio de venta inválido.');
     }
     const costoProducto = dineroOError(c(6), 'Costo producto', errores);
     const costoEnvio = dineroOError(c(7), 'Costo envío', errores) ?? 0;

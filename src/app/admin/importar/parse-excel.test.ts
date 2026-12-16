@@ -180,6 +180,20 @@ describe('parseFilasVenta', () => {
     expect(b.abono).toBe(0);
     expect(b.errores).toEqual([]);
   });
+  it('precio con guion ("$ -", "-", "$-", con NBSP) vale 0 y no bloquea Uso Personal', () => {
+    for (const celda of ['$ -', '-', '$-', '\u00a0$ -\u00a0']) {
+      const r = parseFilasVenta(FILA.replace('$ 233.000', celda).replace('Abonado', 'Uso Personal'), marcas)[0];
+      expect(r.precioVenta).toBe(0);
+      expect(r.errores).toEqual([]);
+    }
+  });
+  it('precio vacío o mal escrito sigue siendo error', () => {
+    const vacio = parseFilasVenta(FILA.replace('$ 233.000', ''), marcas)[0];
+    expect(vacio.precioVenta).toBeNull();
+    expect(vacio.errores).toEqual(['Precio de venta inválido.']);
+    const malo = parseFilasVenta(FILA.replace('$ 233.000', 'abc'), marcas)[0];
+    expect(malo.errores).toEqual(['Precio de venta inválido.']);
+  });
   it('limpia el celular', () => {
     expect(parseFilasVenta(FILA.replace('3013016844', '301 301 6844'), marcas)[0].celular).toBe('3013016844');
   });
