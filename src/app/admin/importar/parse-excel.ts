@@ -28,7 +28,28 @@ export interface FilaPrecioPegada {
   errores: string[];
 }
 
+export interface FilaVentaPegada {
+  linea: number;
+  fecha: string | null;
+  cliente: string;
+  celular: string;
+  /** Texto de la celda Producto tal como vino (con la marca delante). */
+  textoProducto: string;
+  marca: string | null;
+  modelo: string;
+  estilo: string;
+  precioVenta: number | null;
+  costoProducto: number | null;
+  costoEnvio: number;
+  abono: number;
+  fuente: string;
+  estado: string;
+  errores: string[];
+}
+
 const COLUMNAS_COMPRA = 7;
+// Ventas: Fecha..Estado (13); Ganancia/Saldo, la columna en 0 y Categoría se ignoran.
+const COLUMNAS_VENTA = 13;
 // Ganancia (la 8.ª columna) es opcional y se ignora.
 const COLUMNAS_PRECIO = 7;
 
@@ -177,6 +198,62 @@ export function parseFilasPrecio(texto: string, marcas: string[]): FilaPrecioPeg
       costoAdicional: dinero(3, 'Costo adicional'),
       precioPublico: dinero(5, 'Precio público'),
       precioCierre: dinero(6, 'Precio cierre'),
+      errores,
+    };
+  });
+}
+
+export function parseFilasVenta(texto: string, marcas: string[]): FilaVentaPegada[] {
+  const lineas = lineasNoVacias(texto);
+  // Misma detección de títulos que en compras.
+  const primera = lineas[0]?.celdas[0] ?? '';
+  if (lineas.length > 0 && primera !== '' && parseFechaDMY(primera) === null && !/\d/.test(primera)) lineas.shift();
+
+  return lineas.map(({ linea, celdas }) => {
+    const errores: string[] = [];
+    const c = (i: number) => celdas[i] ?? '';
+    if (celdas.length < COLUMNAS_VENTA) {
+      errores.push(`Faltan columnas: se esperaban ${COLUMNAS_VENTA} y hay ${celdas.length}.`);
+    }
+
+    const fecha = parseFechaDMY(c(0));
+    if (fecha === null) errores.push('Fecha inválida (usar dd/mm/aaaa).');
+
+    const { marca, modelo } = separarMarca(c(3), marcas);
+    if (marca === null) errores.push('Marca desconocida: importa primero la compra.');
+
+    // null = vacío; mal escrito va a errores.
+    const dinero = (i: number, nombre: string): number | null => {
+      const v = parseDinero(c(i));
+      if (v !== null && Number.isNaN(v)) {
+        errores.push(`${nombre} inválido.`);
+        return null;
+      }
+      return v;
+    };
+    const precioVenta = dinero(5, 'Precio de venta');
+    if (precioVenta === null && !errores.includes('Precio de venta inválido.')) {
+      errores.push('Precio de venta inválido.');
+    }
+    const costoProducto = dinero(6, 'Costo producto');
+    const costoEnvio = dinero(7, 'Costo envío') ?? 0;
+    const abono = dinero(8, 'Abono') ?? 0;
+
+    return {
+      linea,
+      fecha,
+      cliente: c(1),
+      celular: c(2).replace(/\D/g, ''),
+      textoProducto: c(3),
+      marca,
+      modelo,
+      estilo: c(4),
+      precioVenta,
+      costoProducto,
+      costoEnvio,
+      abono,
+      fuente: c(11),
+      estado: c(12),
       errores,
     };
   });
