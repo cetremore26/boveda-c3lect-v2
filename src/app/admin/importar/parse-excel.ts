@@ -110,17 +110,35 @@ function lineasNoVacias(texto: string): LineaPegada[] {
   return salida;
 }
 
+/**
+ * Quita la fila de títulos: la primera no vacía, si su primera celda no es una
+ * fecha. Si trae dígitos (p. ej. una fecha mal escrita) se trata como dato para
+ * que el error se vea y la fila no desaparezca en silencio.
+ */
+function quitarFilaDeTitulos(lineas: LineaPegada[]): LineaPegada[] {
+  const primera = lineas[0]?.celdas[0] ?? '';
+  if (lineas.length > 0 && primera !== '' && parseFechaDMY(primera) === null && !/\d/.test(primera)) {
+    return lineas.slice(1);
+  }
+  return lineas;
+}
+
+/** Lee una celda de dinero: null si está vacía o mal escrita (esto último anota el error). */
+function dineroOError(celda: string, nombre: string, errores: string[]): number | null {
+  const v = parseDinero(celda);
+  if (v !== null && Number.isNaN(v)) {
+    errores.push(`${nombre} inválido.`);
+    return null;
+  }
+  return v;
+}
+
 function entero(celda: string): number | null {
   return /^\d+$/.test(celda) && Number(celda) > 0 ? Number(celda) : null;
 }
 
 export function parseFilasCompra(texto: string, marcas: string[]): FilaCompraPegada[] {
-  const lineas = lineasNoVacias(texto);
-  // La fila de títulos: la primera no vacía, si su primera celda no es una fecha.
-  // Si trae dígitos (p. ej. una fecha mal escrita) se trata como dato para que
-  // el error se vea y la fila no desaparezca en silencio.
-  const primera = lineas[0]?.celdas[0] ?? '';
-  if (lineas.length > 0 && primera !== '' && parseFechaDMY(primera) === null && !/\d/.test(primera)) lineas.shift();
+  const lineas = quitarFilaDeTitulos(lineasNoVacias(texto));
 
   return lineas.map(({ linea, celdas }) => {
     const errores: string[] = [];
@@ -180,34 +198,23 @@ export function parseFilasPrecio(texto: string, marcas: string[]): FilaPrecioPeg
     if (celdas.length < COLUMNAS_PRECIO) {
       errores.push(`Faltan columnas: se esperaban ${COLUMNAS_PRECIO} y hay ${celdas.length}.`);
     }
-    const dinero = (i: number, nombre: string): number | null => {
-      const v = parseDinero(c(i));
-      if (v !== null && Number.isNaN(v)) {
-        errores.push(`${nombre} inválido.`);
-        return null;
-      }
-      return v;
-    };
     const { marca, modelo } = separarMarca(c(0), marcas);
     return {
       linea,
       marca,
       modelo,
       estilo: c(1),
-      costoUnitario: dinero(2, 'Costo unitario'),
-      costoAdicional: dinero(3, 'Costo adicional'),
-      precioPublico: dinero(5, 'Precio público'),
-      precioCierre: dinero(6, 'Precio cierre'),
+      costoUnitario: dineroOError(c(2), 'Costo unitario', errores),
+      costoAdicional: dineroOError(c(3), 'Costo adicional', errores),
+      precioPublico: dineroOError(c(5), 'Precio público', errores),
+      precioCierre: dineroOError(c(6), 'Precio cierre', errores),
       errores,
     };
   });
 }
 
 export function parseFilasVenta(texto: string, marcas: string[]): FilaVentaPegada[] {
-  const lineas = lineasNoVacias(texto);
-  // Misma detección de títulos que en compras.
-  const primera = lineas[0]?.celdas[0] ?? '';
-  if (lineas.length > 0 && primera !== '' && parseFechaDMY(primera) === null && !/\d/.test(primera)) lineas.shift();
+  const lineas = quitarFilaDeTitulos(lineasNoVacias(texto));
 
   return lineas.map(({ linea, celdas }) => {
     const errores: string[] = [];
@@ -222,22 +229,13 @@ export function parseFilasVenta(texto: string, marcas: string[]): FilaVentaPegad
     const { marca, modelo } = separarMarca(c(3), marcas);
     if (marca === null) errores.push('Marca desconocida: importa primero la compra.');
 
-    // null = vacío; mal escrito va a errores.
-    const dinero = (i: number, nombre: string): number | null => {
-      const v = parseDinero(c(i));
-      if (v !== null && Number.isNaN(v)) {
-        errores.push(`${nombre} inválido.`);
-        return null;
-      }
-      return v;
-    };
-    const precioVenta = dinero(5, 'Precio de venta');
+    const precioVenta = dineroOError(c(5), 'Precio de venta', errores);
     if (precioVenta === null && !errores.includes('Precio de venta inválido.')) {
       errores.push('Precio de venta inválido.');
     }
-    const costoProducto = dinero(6, 'Costo producto');
-    const costoEnvio = dinero(7, 'Costo envío') ?? 0;
-    const abono = dinero(8, 'Abono') ?? 0;
+    const costoProducto = dineroOError(c(6), 'Costo producto', errores);
+    const costoEnvio = dineroOError(c(7), 'Costo envío', errores) ?? 0;
+    const abono = dineroOError(c(8), 'Abono', errores) ?? 0;
 
     return {
       linea,
