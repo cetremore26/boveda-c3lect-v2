@@ -154,6 +154,13 @@ export function useVentas() {
     } finally { setEliminando(null); }
   };
 
+  /** Tras importar ventas: vuelve a la página 1 y recarga listado, resumen e inventario. */
+  const recargarTrasImportar = () => {
+    setPage(1);
+    ventasQuery.refetch();
+    inventarioQuery.refetch();
+  };
+
   return {
     data, meta, page, cargando, resumen, handlePage,
     filtroEstado, setFiltroEstado, filtroFuente, setFiltroFuente,
@@ -162,6 +169,7 @@ export function useVentas() {
     showForm, setShowForm, form, setForm, formError, handleSubmit,
     editId, setEditId, editForm, setEditForm, editError, setEditError,
     handleEdit, handleEditSave,
+    recargarTrasImportar,
     guardando, exportando, handleExport, eliminando, handleDelete, errorEliminar,
   };
 }

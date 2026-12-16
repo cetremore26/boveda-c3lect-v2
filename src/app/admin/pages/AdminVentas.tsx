@@ -1,5 +1,8 @@
+import { useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, Download, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { formatPrecio as COP, formatFecha as fmtFecha } from '../../lib/format';
+import { ImportarVentas } from '../importar/ImportarVentas';
+import { textoResultado } from '../importar/importar-ventas';
 import { useVentas } from '../ventas/useVentas';
 import { VentaForm } from '../ventas/VentaForm';
 import { CATEGORIAS_FILTRO, ESTADO_VENTA as ESTADO_CONFIG, ESTADOS, formVacio, FUENTES, MENSAJE_VENTA_DE_PEDIDO, puedeEliminarVenta } from '../ventas/venta-form';
@@ -12,9 +15,11 @@ export default function AdminVentas() {
     marcas, inventario, precios, productos, errorOpciones,
     showForm, setShowForm, form, setForm, formError, handleSubmit,
     editId, setEditId, editForm, setEditForm, editError, setEditError,
-    handleEdit, handleEditSave,
+    handleEdit, handleEditSave, recargarTrasImportar,
     guardando, exportando, handleExport, eliminando, handleDelete, errorEliminar,
   } = useVentas();
+  const [importando, setImportando] = useState(false);
+  const [avisoImportadas, setAvisoImportadas] = useState('');
 
   return (
     <div>
@@ -29,6 +34,10 @@ export default function AdminVentas() {
             style={{ background: 'rgba(255,255,255,0.05)', color: 'rgba(255,255,255,0.6)', border: '1px solid rgba(255,255,255,0.1)' }}>
             <Download size={15} />{exportando ? 'Exportando…' : 'CSV'}
           </button>
+          <button onClick={() => { setAvisoImportadas(''); setImportando(true); }}
+            className="flex items-center gap-2 px-3 py-2 rounded text-sm text-white/60 hover:text-white border border-white/10">
+            Importar desde Excel
+          </button>
           <button onClick={() => { if (!showForm) setForm(formVacio()); setShowForm(!showForm); setEditId(null); }}
             className="flex items-center gap-2 px-4 py-2 rounded text-sm font-medium"
             style={{ background: 'rgba(201,168,76,0.15)', color: '#C9A84C', border: '1px solid rgba(201,168,76,0.3)' }}>
@@ -37,6 +46,20 @@ export default function AdminVentas() {
           </button>
         </div>
       </div>
+
+      {avisoImportadas && (
+        <p role="status" className="text-sm text-green-400 bg-green-500/10 rounded px-3 py-2 mb-4">{avisoImportadas}</p>
+      )}
+      {importando && (
+        <ImportarVentas
+          inventario={inventario}
+          onCerrar={() => setImportando(false)}
+          onImportadas={({ creadas, actualizadas }) => {
+            setAvisoImportadas(textoResultado(creadas, actualizadas));
+            recargarTrasImportar();
+          }}
+        />
+      )}
 
       <div className="grid grid-cols-2 gap-3 mb-6">
         <div className="rounded-lg p-4" style={{ background: '#161616', border: '1px solid rgba(255,255,255,0.08)' }}>

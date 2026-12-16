@@ -3,7 +3,7 @@ import type { Precio } from '../../api/precios';
 import type { ItemInventario } from '../../api/inventario';
 import {
   recalcEstado, datosDesdeForm, formVacio, puedeEliminarVenta,
-  validarEstiloVenta, opcionesModeloVenta, opcionesEstiloVenta, modeloSinEstilo, precioDeVariante,
+  FUENTES, validarEstiloVenta, opcionesModeloVenta, opcionesEstiloVenta, modeloSinEstilo, precioDeVariante,
 } from './venta-form';
 
 const base = { ...formVacio(), precioVenta: '100000' };
@@ -165,5 +165,12 @@ describe('opcionesEstiloVenta', () => {
   });
   it('modelo sin desglosar: sin opciones', () => {
     expect(opcionesEstiloVenta('9999', [fila('9999', '', 3)])).toEqual([]);
+  });
+});
+
+describe('FUENTES', () => {
+  it('incluye Facebook antes de Uso Personal', () => {
+    expect(FUENTES).toContain('Facebook');
+    expect(FUENTES.indexOf('Facebook')).toBe(FUENTES.indexOf('Uso Personal') - 1);
   });
 });
