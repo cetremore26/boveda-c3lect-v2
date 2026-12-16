@@ -76,6 +76,9 @@ export function useVentas() {
     return inventarioApi.listar(signal);
   }, []);
   const inventario = inventarioQuery.data ?? [];
+  /** null mientras carga o si falló: no es lo mismo que un inventario vacío. */
+  const inventarioDisponible = inventarioQuery.data ?? null;
+  const errorInventario = !!inventarioQuery.error;
 
   const preciosQuery = useApiQuery<Precio[]>(async (signal) => {
     return preciosApi.listar(signal);
@@ -154,14 +157,22 @@ export function useVentas() {
     } finally { setEliminando(null); }
   };
 
+  /** Tras importar ventas: vuelve a la página 1 y recarga listado, resumen e inventario. */
+  const recargarTrasImportar = () => {
+    setPage(1);
+    ventasQuery.refetch();
+    inventarioQuery.refetch();
+  };
+
   return {
     data, meta, page, cargando, resumen, handlePage,
     filtroEstado, setFiltroEstado, filtroFuente, setFiltroFuente,
     filtroCategoria, setFiltroCategoria, desde, setDesde, hasta, setHasta,
-    marcas, inventario, precios, productos, errorOpciones,
+    marcas, inventario, inventarioDisponible, errorInventario, precios, productos, errorOpciones,
     showForm, setShowForm, form, setForm, formError, handleSubmit,
     editId, setEditId, editForm, setEditForm, editError, setEditError,
     handleEdit, handleEditSave,
+    recargarTrasImportar,
     guardando, exportando, handleExport, eliminando, handleDelete, errorEliminar,
   };
 }

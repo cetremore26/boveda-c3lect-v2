@@ -28,14 +28,40 @@ export interface FilaPrecioPegada {
   errores: string[];
 }
 
+export interface FilaVentaPegada {
+  linea: number;
+  fecha: string | null;
+  cliente: string;
+  celular: string;
+  /** Texto de la celda Producto tal como vino (con la marca delante). */
+  textoProducto: string;
+  marca: string | null;
+  modelo: string;
+  estilo: string;
+  precioVenta: number | null;
+  costoProducto: number | null;
+  costoEnvio: number;
+  abono: number;
+  fuente: string;
+  estado: string;
+  errores: string[];
+}
+
 const COLUMNAS_COMPRA = 7;
+// Ventas: Fecha..Estado (13); Ganancia/Saldo, la columna en 0 y Categoría se ignoran.
+const COLUMNAS_VENTA = 13;
 // Ganancia (la 8.ª columna) es opcional y se ignora.
 const COLUMNAS_PRECIO = 7;
+
+/** "-", "$-" o "$ -": así muestra Excel el cero en formato contable. */
+function esGuion(celda: string): boolean {
+  return /^\$?\s*-+$/.test(celda.trim());
+}
 
 /** Pesos enteros: "$ 254.000" → 254000. null = sin valor; NaN = mal escrito. */
 export function parseDinero(celda: string): number | null {
   const t = celda.trim();
-  if (t === '' || /^\$?\s*-+$/.test(t)) return null;
+  if (t === '' || esGuion(t)) return null;
   const m = /^\$?\s*(\d{1,3}(?:\.\d{3})+|\d+)$/.exec(t);
   if (!m) return Number.NaN;
   return Number(m[1].replace(/\./g, ''));
@@ -89,17 +115,35 @@ function lineasNoVacias(texto: string): LineaPegada[] {
   return salida;
 }
 
+/**
+ * Quita la fila de títulos: la primera no vacía, si su primera celda no es una
+ * fecha. Si trae dígitos (p. ej. una fecha mal escrita) se trata como dato para
+ * que el error se vea y la fila no desaparezca en silencio.
+ */
+function quitarFilaDeTitulos(lineas: LineaPegada[]): LineaPegada[] {
+  const primera = lineas[0]?.celdas[0] ?? '';
+  if (lineas.length > 0 && primera !== '' && parseFechaDMY(primera) === null && !/\d/.test(primera)) {
+    return lineas.slice(1);
+  }
+  return lineas;
+}
+
+/** Lee una celda de dinero: null si está vacía o mal escrita (esto último anota el error). */
+function dineroOError(celda: string, nombre: string, errores: string[]): number | null {
+  const v = parseDinero(celda);
+  if (v !== null && Number.isNaN(v)) {
+    errores.push(`${nombre} inválido.`);
+    return null;
+  }
+  return v;
+}
+
 function entero(celda: string): number | null {
   return /^\d+$/.test(celda) && Number(celda) > 0 ? Number(celda) : null;
 }
 
 export function parseFilasCompra(texto: string, marcas: string[]): FilaCompraPegada[] {
-  const lineas = lineasNoVacias(texto);
-  // La fila de títulos: la primera no vacía, si su primera celda no es una fecha.
-  // Si trae dígitos (p. ej. una fecha mal escrita) se trata como dato para que
-  // el error se vea y la fila no desaparezca en silencio.
-  const primera = lineas[0]?.celdas[0] ?? '';
-  if (lineas.length > 0 && primera !== '' && parseFechaDMY(primera) === null && !/\d/.test(primera)) lineas.shift();
+  const lineas = quitarFilaDeTitulos(lineasNoVacias(texto));
 
   return lineas.map(({ linea, celdas }) => {
     const errores: string[] = [];
@@ -159,24 +203,63 @@ export function parseFilasPrecio(texto: string, marcas: string[]): FilaPrecioPeg
     if (celdas.length < COLUMNAS_PRECIO) {
       errores.push(`Faltan columnas: se esperaban ${COLUMNAS_PRECIO} y hay ${celdas.length}.`);
     }
-    const dinero = (i: number, nombre: string): number | null => {
-      const v = parseDinero(c(i));
-      if (v !== null && Number.isNaN(v)) {
-        errores.push(`${nombre} inválido.`);
-        return null;
-      }
-      return v;
-    };
     const { marca, modelo } = separarMarca(c(0), marcas);
     return {
       linea,
       marca,
       modelo,
       estilo: c(1),
-      costoUnitario: dinero(2, 'Costo unitario'),
-      costoAdicional: dinero(3, 'Costo adicional'),
-      precioPublico: dinero(5, 'Precio público'),
-      precioCierre: dinero(6, 'Precio cierre'),
+      costoUnitario: dineroOError(c(2), 'Costo unitario', errores),
+      costoAdicional: dineroOError(c(3), 'Costo adicional', errores),
+      precioPublico: dineroOError(c(5), 'Precio público', errores),
+      precioCierre: dineroOError(c(6), 'Precio cierre', errores),
+      errores,
+    };
+  });
+}
+
+export function parseFilasVenta(texto: string, marcas: string[]): FilaVentaPegada[] {
+  const lineas = quitarFilaDeTitulos(lineasNoVacias(texto));
+
+  return lineas.map(({ linea, celdas }) => {
+    const errores: string[] = [];
+    const c = (i: number) => celdas[i] ?? '';
+    if (celdas.length < COLUMNAS_VENTA) {
+      errores.push(`Faltan columnas: se esperaban ${COLUMNAS_VENTA} y hay ${celdas.length}.`);
+    }
+
+    const fecha = parseFechaDMY(c(0));
+    if (fecha === null) errores.push('Fecha inválida (usar dd/mm/aaaa).');
+
+    const { marca, modelo } = separarMarca(c(3), marcas);
+    if (marca === null) errores.push('Marca desconocida: importa primero la compra.');
+
+    // Un guion es 0 (Uso Personal); una celda vacía es un error.
+    let precioVenta: number | null = 0;
+    if (!esGuion(c(5))) {
+      const antes = errores.length;
+      precioVenta = dineroOError(c(5), 'Precio de venta', errores);
+      if (precioVenta === null && errores.length === antes) errores.push('Precio de venta inválido.');
+    }
+    const costoProducto = dineroOError(c(6), 'Costo producto', errores);
+    const costoEnvio = dineroOError(c(7), 'Costo envío', errores) ?? 0;
+    const abono = dineroOError(c(8), 'Abono', errores) ?? 0;
+
+    return {
+      linea,
+      fecha,
+      cliente: c(1),
+      celular: c(2).replace(/\D/g, ''),
+      textoProducto: c(3),
+      marca,
+      modelo,
+      estilo: c(4),
+      precioVenta,
+      costoProducto,
+      costoEnvio,
+      abono,
+      fuente: c(11),
+      estado: c(12),
       errores,
     };
   });

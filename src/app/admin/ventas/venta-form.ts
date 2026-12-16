@@ -14,7 +14,7 @@ export const ESTADO_VENTA: Record<string, { label: string; color: string }> = {
 };
 
 export const ESTADOS = ['Pagado', 'Abonado', 'Pendiente', 'Uso Personal'];
-export const FUENTES = ['WhatsApp', 'Presencial', 'Referido', 'Instagram', 'Uso Personal'];
+export const FUENTES = ['WhatsApp', 'Presencial', 'Referido', 'Instagram', 'Facebook', 'Uso Personal'];
 export const CATEGORIAS_FILTRO = [
   { value: 'reloj', label: 'Relojes' },
   { value: 'perfume', label: 'Perfumes' },

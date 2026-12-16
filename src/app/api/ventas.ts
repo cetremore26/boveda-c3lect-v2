@@ -35,6 +35,49 @@ export interface DatosVenta {
   estado: string;
 }
 
+/** Fila pegada desde el Excel; la fecha va en YYYY-MM-DD. */
+export interface FilaVentaImport {
+  fecha: string;
+  cliente: string;
+  celular?: string;
+  marca: string;
+  modelo: string;
+  estilo: string;
+  precioVenta: number;
+  costoProducto?: number | null;
+  costoEnvio: number;
+  abono: number;
+  fuente?: string | null;
+  estado: string;
+}
+
+export type EstadoFilaVenta =
+  | 'nueva'
+  | 'cambia_abono'
+  | 'repetida'
+  | 'repetida_en_lo_pegado'
+  | 'error';
+
+/** Cambio de abono propuesto para una venta ya registrada. */
+export interface CambioAbono {
+  ventaId: string;
+  abonoAntes: number;
+  abonoDespues: number;
+  estadoAntes: string;
+  estadoDespues: string;
+}
+
+export interface RevisionFilaVenta {
+  /** Posición de la fila en lo enviado. */
+  indice: number;
+  estado: EstadoFilaVenta;
+  mensajes: string[];
+  avisos: string[];
+  costoProducto: number | null;
+  estadoFinal: string | null;
+  cambio: CambioAbono | null;
+}
+
 // El listado paginado de ventas sale de metrics (ver metricsApi.ventas).
 export const ventasApi = {
   async crear(venta: DatosVenta) {
@@ -47,5 +90,22 @@ export const ventasApi = {
 
   async eliminar(id: string) {
     await api.delete(`/ventas/${id}`);
+  },
+
+  async revisarImportacion(filas: FilaVentaImport[]) {
+    const { data } = await api.post<{ filas: RevisionFilaVenta[] }>(
+      '/ventas/importar/revisar',
+      { filas },
+    );
+    return data.filas;
+  },
+
+  /** `incluidas` son los índices (base 0) de `filas` que se registran. */
+  async importar(filas: FilaVentaImport[], incluidas: number[]) {
+    const { data } = await api.post<{ creadas: number; actualizadas: number }>(
+      '/ventas/importar',
+      { filas, incluidas },
+    );
+    return data;
   },
 };

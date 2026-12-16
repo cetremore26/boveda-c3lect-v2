@@ -4,29 +4,16 @@ import { comprasApi } from '../../api/compras';
 import type { ItemInventario } from '../../api/inventario';
 import { marcasApi } from '../../api/marcas';
 import { NUEVA_MARCA } from '../../hooks/useMarcaModeloToggle';
+import { ETIQUETA_ESTADO, fechaCorta, validarMaxFilas } from './comun';
 import { ModalImportar } from './ModalImportar';
 import {
-  ErrorImportacion, MAX_FILAS_IMPORTAR, aFilaImport, avisoEstiloNuevoImportado, conMarcaElegida, conservarInclusion, construirVista, filasParaRevisar,
+  ErrorImportacion, aFilaImport, avisoEstiloNuevoImportado, conMarcaElegida, conservarInclusion, construirVista, filasParaRevisar,
   propagarMarca, puedeConfirmar, puedeIncluir,
   type EdicionCompra, type FilaVistaCompra,
 } from './importar-compras';
 import { parseFilasCompra, type FilaCompraPegada } from './parse-excel';
 
-const ETIQUETA: Record<string, { texto: string; clase: string }> = {
-  nueva: { texto: 'Nueva', clase: 'text-green-400' },
-  repetida: { texto: 'Ya registrada', clase: 'text-red-400' },
-  repetida_en_lo_pegado: { texto: 'Repetida en lo pegado', clase: 'text-yellow-400' },
-  error: { texto: 'Error', clase: 'text-red-400' },
-};
-
 const campo = 'bg-[#0A0A0A] border border-white/10 rounded px-2 py-1 text-xs text-white focus:outline-none focus:border-[#C9A84C]/60';
-
-/** dd/mm/aa desde YYYY-MM-DD. */
-function fechaCorta(iso: string | null): string {
-  if (!iso) return '—';
-  const [a, m, d] = iso.split('-');
-  return `${d}/${m}/${a.slice(2)}`;
-}
 
 function CeldaMarca({ marcas, valor, deshabilitado, onCambiar }: {
   marcas: string[]; valor: string | null; deshabilitado: boolean; onCambiar: (marca: string | null) => void;
@@ -83,11 +70,7 @@ export function ImportarCompras({ inventario, onCerrar, onImportadas }: {
   /** Revisa todo con el servidor y reconstruye la vista. Devuelve false si llegó una revisión más nueva. */
   const revisar = async (pegadas: FilaCompraPegada[]) => {
     const mi = ++secuencia.current;
-    if (pegadas.length > MAX_FILAS_IMPORTAR) {
-      throw new ErrorImportacion(
-        `Pegaste ${pegadas.length} filas y el máximo es ${MAX_FILAS_IMPORTAR} por importación. Divídelas en tandas.`,
-      );
-    }
+    validarMaxFilas(pegadas.length);
     const { enviadas, posiciones } = filasParaRevisar(pegadas);
     const revisiones = enviadas.length > 0 ? await comprasApi.revisarImportacion(enviadas) : [];
     if (mi !== secuencia.current) return;
@@ -170,8 +153,8 @@ export function ImportarCompras({ inventario, onCerrar, onImportadas }: {
               const orig = base.find((b) => b.linea === p.linea);
               const editable = orig?.marca === null;
               const etiqueta = p.errores.length > 0
-                ? ETIQUETA.error
-                : f.revision ? ETIQUETA[f.revision.estado] : { texto: p.marca ? 'Sin revisar' : 'Elige la marca', clase: 'text-yellow-400' };
+                ? ETIQUETA_ESTADO.error
+                : f.revision ? ETIQUETA_ESTADO[f.revision.estado] : { texto: p.marca ? 'Sin revisar' : 'Elige la marca', clase: 'text-yellow-400' };
               const avisoEstilo = avisoEstiloNuevoImportado(p, inventario);
               const mensajes = [...p.errores, ...(f.revision?.mensajes ?? []), ...p.avisos, ...(avisoEstilo ? [avisoEstilo] : [])];
               return (
