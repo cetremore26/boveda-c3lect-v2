@@ -3,8 +3,9 @@ import type { ItemInventario } from '../../api/inventario';
 import { marcasApi } from '../../api/marcas';
 import { ventasApi } from '../../api/ventas';
 import { formatPrecio as COP } from '../../lib/format';
+import { ETIQUETA_ESTADO, fechaCorta, validarMaxFilas } from './comun';
 import { ModalImportar } from './ModalImportar';
-import { ErrorImportacion, MAX_FILAS_IMPORTAR } from './importar-compras';
+import { ErrorImportacion } from './importar-compras';
 import {
   conErroresDeStock, conservarInclusion, construirVista, datosParaImportar, filasParaRevisar, puedeConfirmar,
   puedeIncluir, textoBotonImportar, type FilaVistaVenta,
@@ -12,19 +13,9 @@ import {
 import { parseFilasVenta, type FilaVentaPegada } from './parse-excel';
 
 const ETIQUETA: Record<string, { texto: string; clase: string }> = {
-  nueva: { texto: 'Nueva', clase: 'text-green-400' },
+  ...ETIQUETA_ESTADO,
   cambia_abono: { texto: 'Cambia el abono', clase: 'text-[#C9A84C]' },
-  repetida: { texto: 'Ya registrada', clase: 'text-red-400' },
-  repetida_en_lo_pegado: { texto: 'Repetida en lo pegado', clase: 'text-yellow-400' },
-  error: { texto: 'Error', clase: 'text-red-400' },
 };
-
-/** dd/mm/aa desde YYYY-MM-DD. */
-function fechaCorta(iso: string | null): string {
-  if (!iso) return '—';
-  const [a, m, d] = iso.split('-');
-  return `${d}/${m}/${a.slice(2)}`;
-}
 
 export function ImportarVentas({ inventario, onCerrar, onImportadas }: {
   /** Inventario ya cargado: sirve para avisar de falta de stock antes de confirmar. */
@@ -46,11 +37,7 @@ export function ImportarVentas({ inventario, onCerrar, onImportadas }: {
     }
     const pegadas: FilaVentaPegada[] = parseFilasVenta(texto, lista);
     if (pegadas.length === 0) throw new ErrorImportacion('No encontré filas en lo pegado.');
-    if (pegadas.length > MAX_FILAS_IMPORTAR) {
-      throw new ErrorImportacion(
-        `Pegaste ${pegadas.length} filas y el máximo es ${MAX_FILAS_IMPORTAR} por importación. Divídelas en tandas.`,
-      );
-    }
+    validarMaxFilas(pegadas.length);
     const mi = ++secuencia.current;
     const enviadas = filasParaRevisar(pegadas);
     const revisiones = enviadas.length > 0 ? await ventasApi.revisarImportacion(enviadas) : [];
