@@ -116,28 +116,44 @@ export function conErroresDeStock(filas: FilaVistaVenta[], inventario: ItemInven
   return filas.map((f) => ({ ...f, errorStock: errores.get(f.pegada.linea) ?? null }));
 }
 
-/** Une lo pegado con la revisión del servidor (`revisiones` alineadas a lo enviado). */
-export function construirVista(
-  pegadas: FilaVentaPegada[],
-  revisiones: RevisionFilaVenta[],
-  inventario: ItemInventario[],
-): FilaVistaVenta[] {
+/** Une lo pegado con la revisión del servidor (`revisiones` alineadas a lo enviado). El stock se evalúa al mostrar. */
+export function construirVista(pegadas: FilaVentaPegada[], revisiones: RevisionFilaVenta[]): FilaVistaVenta[] {
   const porIndice = new Map(revisiones.map((r) => [r.indice, r]));
   let enviadas = 0;
-  const filas = pegadas.map((pegada) => {
+  return pegadas.map((pegada) => {
     const revision = seEnviaARevisar(pegada) ? (porIndice.get(enviadas++) ?? null) : null;
     const base = { pegada, revision, incluir: false, errorStock: null };
     return { ...base, incluir: puedeIncluir(base) && inclusionInicial(revision?.estado ?? 'error_local') };
   });
-  return conErroresDeStock(filas, inventario);
 }
 
-/** Al volver a revisar, conserva la casilla (por línea) de las filas que siguen incluibles con el mismo estado. */
+/** Con inventario calcula los errores de stock; sin él no inventa ninguno. */
+export function vistaConStock(filas: FilaVistaVenta[], inventario: ItemInventario[] | null): FilaVistaVenta[] {
+  return inventario ? conErroresDeStock(filas, inventario) : filas;
+}
+
+/** Aviso mientras no se pueda comprobar el stock; null si el inventario está listo. */
+export function mensajeInventario(cargado: boolean, fallo: boolean): string | null {
+  if (cargado) return null;
+  return fallo
+    ? 'No se pudo cargar el inventario: no se puede comprobar el stock.'
+    : 'Cargando inventario…';
+}
+
+const mismoContenido = (a: FilaVentaPegada, b: FilaVentaPegada) =>
+  JSON.stringify(aFilaImport(a)) === JSON.stringify(aFilaImport(b));
+
+/**
+ * Al volver a revisar, conserva la casilla solo si es la misma fila: misma línea, mismo contenido
+ * y mismo estado. Otra fila en esa línea usa la inclusión por defecto.
+ */
 export function conservarInclusion(anteriores: FilaVistaVenta[], nuevas: FilaVistaVenta[]): FilaVistaVenta[] {
   const previas = new Map(anteriores.map((f) => [f.pegada.linea, f]));
   return nuevas.map((n) => {
     const a = previas.get(n.pegada.linea);
-    if (a && puedeIncluir(n) && a.revision?.estado === n.revision?.estado) return { ...n, incluir: a.incluir };
+    if (a && puedeIncluir(n) && a.revision?.estado === n.revision?.estado && mismoContenido(a.pegada, n.pegada)) {
+      return { ...n, incluir: a.incluir };
+    }
     return n;
   });
 }

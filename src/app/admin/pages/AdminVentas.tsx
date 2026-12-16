@@ -12,7 +12,7 @@ export default function AdminVentas() {
     data, meta, page, cargando, resumen, handlePage,
     filtroEstado, setFiltroEstado, filtroFuente, setFiltroFuente,
     filtroCategoria, setFiltroCategoria, desde, setDesde, hasta, setHasta,
-    marcas, inventario, precios, productos, errorOpciones,
+    marcas, inventario, inventarioDisponible, errorInventario, precios, productos, errorOpciones,
     showForm, setShowForm, form, setForm, formError, handleSubmit,
     editId, setEditId, editForm, setEditForm, editError, setEditError,
     handleEdit, handleEditSave, recargarTrasImportar,
@@ -52,7 +52,8 @@ export default function AdminVentas() {
       )}
       {importando && (
         <ImportarVentas
-          inventario={inventario}
+          inventario={inventarioDisponible}
+          errorInventario={errorInventario}
           onCerrar={() => setImportando(false)}
           onImportadas={({ creadas, actualizadas }) => {
             setAvisoImportadas(textoResultado(creadas, actualizadas));

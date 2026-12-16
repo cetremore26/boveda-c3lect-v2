@@ -4,7 +4,8 @@ import type { ItemInventario } from '../../api/inventario';
 import { FUENTES } from '../ventas/venta-form';
 import type { FilaVentaPegada } from './parse-excel';
 import {
-  conservarInclusion, construirVista, datosParaImportar, erroresDeStock, inclusionInicial, puedeConfirmar,
+  conErroresDeStock, conservarInclusion, construirVista, datosParaImportar, erroresDeStock,
+  mensajeInventario, vistaConStock, inclusionInicial, puedeConfirmar,
   puedeIncluir, textoBotonImportar, textoResultado, type FilaVistaVenta,
 } from './importar-ventas';
 
@@ -138,15 +139,33 @@ describe('construirVista', () => {
       pegada({ linea: 2, errores: ['Marca desconocida: importa primero la compra.'], marca: null }),
       pegada({ linea: 3, cliente: 'Luis' }),
     ];
-    const vistas = construirVista(pegadas, [revision('repetida', { indice: 0 }), revision('nueva', { indice: 1 })], [inv(5)]);
+    const vistas = construirVista(pegadas, [revision('repetida', { indice: 0 }), revision('nueva', { indice: 1 })]);
     expect(vistas.map((v) => v.revision?.estado ?? null)).toEqual(['repetida', null, 'nueva']);
     expect(vistas.map((v) => v.incluir)).toEqual([false, false, true]);
   });
 
-  it('marca el error de stock de las incluidas', () => {
+  it('no calcula el stock: eso se hace al mostrar, con el inventario actual', () => {
     const pegadas = [pegada({ linea: 1 }), pegada({ linea: 2, cliente: 'Luis' })];
-    const vistas = construirVista(pegadas, [revision('nueva', { indice: 0 }), revision('nueva', { indice: 1 })], [inv(1)]);
-    expect(vistas.map((v) => v.errorStock)).toEqual([MSG, MSG]);
+    const vistas = construirVista(pegadas, [revision('nueva', { indice: 0 }), revision('nueva', { indice: 1 })]);
+    expect(vistas.map((v) => v.errorStock)).toEqual([null, null]);
+    expect(conErroresDeStock(vistas, [inv(1)]).map((v) => v.errorStock)).toEqual([MSG, MSG]);
+  });
+});
+
+describe('vistaConStock / mensajeInventario', () => {
+  const filas = [vista('nueva', {}, { linea: 1 }), vista('nueva', {}, { linea: 2, cliente: 'Luis' })];
+
+  it('sin inventario no inventa errores de stock', () => {
+    expect(vistaConStock(filas, null).map((f) => f.errorStock)).toEqual([null, null]);
+  });
+  it('con inventario calcula el stock', () => {
+    expect(vistaConStock(filas, [inv(1)]).map((f) => f.errorStock)).toEqual([MSG, MSG]);
+    expect(vistaConStock(filas, [inv(2)]).map((f) => f.errorStock)).toEqual([null, null]);
+  });
+  it('mensaje mientras carga o si falló; nada si está listo', () => {
+    expect(mensajeInventario(false, false)).toBe('Cargando inventario…');
+    expect(mensajeInventario(false, true)).toBe('No se pudo cargar el inventario: no se puede comprobar el stock.');
+    expect(mensajeInventario(true, false)).toBeNull();
   });
 });
 
@@ -173,6 +192,24 @@ describe('conservarInclusion', () => {
     const antes = [vista('nueva', { incluir: false }, { linea: 1 })];
     const nuevas = [vista('nueva', { incluir: true }, { linea: 1 })];
     expect(conservarInclusion(antes, nuevas)[0].incluir).toBe(false);
+  });
+
+  it('otra fila en la misma línea no hereda la casilla', () => {
+    const antes = [vista('repetida_en_lo_pegado', { incluir: true }, { linea: 1, cliente: 'Ana' })];
+    const nuevas = [vista('repetida_en_lo_pegado', { incluir: false }, { linea: 1, cliente: 'Luis' })];
+    expect(conservarInclusion(antes, nuevas)[0].incluir).toBe(false);
+  });
+
+  it('el mismo contenido en otra línea tampoco hereda', () => {
+    const antes = [vista('nueva', { incluir: false }, { linea: 1 })];
+    const nuevas = [vista('nueva', { incluir: true }, { linea: 2 })];
+    expect(conservarInclusion(antes, nuevas)[0].incluir).toBe(true);
+  });
+
+  it('mismo contenido y línea pero otro estado usa la inclusión por defecto', () => {
+    const antes = [vista('nueva', { incluir: false }, { linea: 1 })];
+    const nuevas = [vista('cambia_abono', { incluir: true }, { linea: 1 })];
+    expect(conservarInclusion(antes, nuevas)[0].incluir).toBe(true);
   });
 });
 

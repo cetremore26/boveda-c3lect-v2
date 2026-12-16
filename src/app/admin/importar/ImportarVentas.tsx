@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { ItemInventario } from '../../api/inventario';
 import { marcasApi } from '../../api/marcas';
 import { ventasApi } from '../../api/ventas';
@@ -7,8 +7,8 @@ import { ETIQUETA_ESTADO, fechaCorta, validarMaxFilas } from './comun';
 import { ModalImportar } from './ModalImportar';
 import { ErrorImportacion } from './importar-compras';
 import {
-  conErroresDeStock, conservarInclusion, construirVista, datosParaImportar, filasParaRevisar, puedeConfirmar,
-  puedeIncluir, textoBotonImportar, type FilaVistaVenta,
+  conservarInclusion, construirVista, datosParaImportar, filasParaRevisar, mensajeInventario, puedeConfirmar,
+  puedeIncluir, textoBotonImportar, vistaConStock, type FilaVistaVenta,
 } from './importar-ventas';
 import { parseFilasVenta, type FilaVentaPegada } from './parse-excel';
 
@@ -17,15 +17,20 @@ const ETIQUETA: Record<string, { texto: string; clase: string }> = {
   cambia_abono: { texto: 'Cambia el abono', clase: 'text-[#C9A84C]' },
 };
 
-export function ImportarVentas({ inventario, onCerrar, onImportadas }: {
-  /** Inventario ya cargado: sirve para avisar de falta de stock antes de confirmar. */
-  inventario: ItemInventario[];
+export function ImportarVentas({ inventario, errorInventario, onCerrar, onImportadas }: {
+  /** Inventario ya cargado: sirve para avisar de falta de stock antes de confirmar. null = aún no disponible. */
+  inventario: ItemInventario[] | null;
+  /** El inventario no se pudo cargar. */
+  errorInventario: boolean;
   onCerrar: () => void;
   /** Se llama con lo que hizo la importación; quien llama recarga sus datos. */
   onImportadas: (resultado: { creadas: number; actualizadas: number }) => void;
 }) {
   const [marcas, setMarcas] = useState<string[]>([]);
-  const [filas, setFilas] = useState<FilaVistaVenta[]>([]);
+  const [revisadas, setRevisadas] = useState<FilaVistaVenta[]>([]);
+  // El stock se calcula al mostrar, con el inventario de ese momento.
+  const filas = useMemo(() => vistaConStock(revisadas, inventario), [revisadas, inventario]);
+  const avisoInventario = mensajeInventario(inventario !== null, errorInventario);
   // Descarta respuestas de revisiones anteriores.
   const secuencia = useRef(0);
 
@@ -42,9 +47,7 @@ export function ImportarVentas({ inventario, onCerrar, onImportadas }: {
     const enviadas = filasParaRevisar(pegadas);
     const revisiones = enviadas.length > 0 ? await ventasApi.revisarImportacion(enviadas) : [];
     if (mi !== secuencia.current) return;
-    setFilas((previas) =>
-      conErroresDeStock(conservarInclusion(previas, construirVista(pegadas, revisiones, inventario)), inventario),
-    );
+    setRevisadas((previas) => conservarInclusion(previas, construirVista(pegadas, revisiones)));
   };
 
   const onConfirmar = async () => {
@@ -55,14 +58,13 @@ export function ImportarVentas({ inventario, onCerrar, onImportadas }: {
   };
 
   const alternar = (linea: number) =>
-    setFilas((fs) =>
-      conErroresDeStock(
-        fs.map((f) => (f.pegada.linea === linea && puedeIncluir(f) ? { ...f, incluir: !f.incluir } : f)),
-        inventario,
-      ),
-    );
+    setRevisadas((fs) => fs.map((f) => (f.pegada.linea === linea && puedeIncluir(f) ? { ...f, incluir: !f.incluir } : f)));
 
   const tabla = (
+    <>
+    {avisoInventario && (
+      <p role="status" className="text-xs text-[#C9A84C] bg-[#C9A84C]/10 rounded px-3 py-2 mb-2">{avisoInventario}</p>
+    )}
     <div className="overflow-x-auto border border-white/10 rounded">
       <table className="w-full text-xs text-white/80">
         <thead>
@@ -109,6 +111,7 @@ export function ImportarVentas({ inventario, onCerrar, onImportadas }: {
         </tbody>
       </table>
     </div>
+    </>
   );
 
   return (
@@ -117,7 +120,7 @@ export function ImportarVentas({ inventario, onCerrar, onImportadas }: {
       onRevisar={onRevisar}
       tabla={tabla}
       textoConfirmar={textoBotonImportar(filas)}
-      puedeConfirmar={puedeConfirmar(filas)}
+      puedeConfirmar={inventario !== null && puedeConfirmar(filas)}
       onConfirmar={onConfirmar}
       onCerrar={onCerrar}
       placeholder="Pega aquí las filas de la hoja VENTAS (fecha, cliente, celular, producto, estilo, precio, costo, envío, abono, …, fuente, estado)"
