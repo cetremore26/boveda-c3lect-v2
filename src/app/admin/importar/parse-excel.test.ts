@@ -4,6 +4,7 @@ import {
   parseFechaDMY,
   parseFilasCompra,
   parseFilasPrecio,
+  parseFilasVenta,
   separarMarca,
 } from './parse-excel';
 
@@ -141,5 +142,90 @@ describe('parseFilasPrecio', () => {
     expect(ok.errores).toEqual([]);
     expect(ok.precioCierre).toBe(1500);
     expect(parseFilasPrecio('Yara\tDulce\t$ 1.000\t$ 0\t$ 1.000\t$ 2.000', [])[0].errores).not.toEqual([]);
+  });
+});
+
+describe('parseFilasVenta', () => {
+  const FILA =
+    '13/12/2026\tJames Toro\t3013016844\tLattafa Art Of Universe 3.4 EDP U\tCítrico\t$ 233.000\t$ 178.028\t$ 0\t$100.000\t$133.000\t$ 23.593\tPresencial\tAbonado\t0\tPerfume';
+  const marcas = ['Lattafa'];
+
+  it('lee una fila completa', () => {
+    expect(parseFilasVenta(FILA, marcas)).toEqual([
+      {
+        linea: 1,
+        fecha: '2026-12-13',
+        cliente: 'James Toro',
+        celular: '3013016844',
+        textoProducto: 'Lattafa Art Of Universe 3.4 EDP U',
+        marca: 'Lattafa',
+        modelo: 'Art Of Universe 3.4 EDP U',
+        estilo: 'Cítrico',
+        precioVenta: 233000,
+        costoProducto: 178028,
+        costoEnvio: 0,
+        abono: 100000,
+        fuente: 'Presencial',
+        estado: 'Abonado',
+        errores: [],
+      },
+    ]);
+  });
+  it('abono "$ -" o vacío y envío vacío valen 0', () => {
+    const a = parseFilasVenta(FILA.replace('$ 0\t$100.000', '\t$ -'), marcas)[0];
+    expect(a.costoEnvio).toBe(0);
+    expect(a.abono).toBe(0);
+    expect(a.errores).toEqual([]);
+    const b = parseFilasVenta(FILA.replace('$100.000', ''), marcas)[0];
+    expect(b.abono).toBe(0);
+    expect(b.errores).toEqual([]);
+  });
+  it('precio con guion ("$ -", "-", "$-", con NBSP) vale 0 y no bloquea Uso Personal', () => {
+    for (const celda of ['$ -', '-', '$-', '\u00a0$ -\u00a0']) {
+      const r = parseFilasVenta(FILA.replace('$ 233.000', celda).replace('Abonado', 'Uso Personal'), marcas)[0];
+      expect(r.precioVenta).toBe(0);
+      expect(r.errores).toEqual([]);
+    }
+  });
+  it('precio vacío o mal escrito sigue siendo error', () => {
+    const vacio = parseFilasVenta(FILA.replace('$ 233.000', ''), marcas)[0];
+    expect(vacio.precioVenta).toBeNull();
+    expect(vacio.errores).toEqual(['Precio de venta inválido.']);
+    const malo = parseFilasVenta(FILA.replace('$ 233.000', 'abc'), marcas)[0];
+    expect(malo.errores).toEqual(['Precio de venta inválido.']);
+  });
+  it('limpia el celular', () => {
+    expect(parseFilasVenta(FILA.replace('3013016844', '301 301 6844'), marcas)[0].celular).toBe('3013016844');
+  });
+  it('acepta 13 columnas y rechaza 12', () => {
+    const trece = FILA.split('\t').slice(0, 13).join('\t');
+    expect(parseFilasVenta(trece, marcas)[0].errores).toEqual([]);
+    const doce = FILA.split('\t').slice(0, 12).join('\t');
+    expect(parseFilasVenta(doce, marcas)[0].errores.some((e) => e.startsWith('Faltan columnas'))).toBe(true);
+  });
+  it('ignora la fila de títulos', () => {
+    const titulos = 'Fecha\tCliente\tCelular\tProducto\tEstilo\tPrecio venta\tCosto\tEnvío\tAbono\tSaldo\tGanancia\tFuente\tEstado\t\tCategoría';
+    const r = parseFilasVenta(`${titulos}\n${FILA}`, marcas);
+    expect(r).toHaveLength(1);
+    expect(r[0].linea).toBe(2);
+  });
+  it('no pierde una primera fila con la fecha vacía', () => {
+    const r = parseFilasVenta(FILA.replace('13/12/2026', ''), marcas);
+    expect(r).toHaveLength(1);
+    expect(r[0].fecha).toBeNull();
+    expect(r[0].errores).toContain('Fecha inválida (usar dd/mm/aaaa).');
+  });
+  it('marca desconocida: marca null y error', () => {
+    const f = parseFilasVenta(FILA, ['Otra'])[0];
+    expect(f.marca).toBeNull();
+    expect(f.errores).toContain('Marca desconocida: importa primero la compra.');
+  });
+  it('precio inválido o vacío es error; costo vacío queda null sin error', () => {
+    const mal = parseFilasVenta(FILA.replace('$ 233.000', 'abc'), marcas)[0];
+    expect(mal.precioVenta).toBeNull();
+    expect(mal.errores).toContain('Precio de venta inválido.');
+    const sinCosto = parseFilasVenta(FILA.replace('$ 178.028', ''), marcas)[0];
+    expect(sinCosto.costoProducto).toBeNull();
+    expect(sinCosto.errores).toEqual([]);
   });
 });
